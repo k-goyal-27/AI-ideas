@@ -1,0 +1,23 @@
+import { AdapterRegistry } from "./core/registry.js";
+import { LighthouseAdapter } from "./lighthouse/index.js";
+import { HarAdapter } from "./har/har-adapter.js";
+import { WebpackStatsAdapter } from "./bundle/webpack-stats-adapter.js";
+import { ReactProfilerAdapter } from "./react-profiler/react-profiler-adapter.js";
+import { SourceZipAdapter } from "./source-code/source-zip-adapter.js";
+
+export * from "./core/adapter.js";
+export * from "./core/registry.js";
+export * from "./core/redact.js";
+export { DetectionOnlyAdapter } from "./core/detection-only-adapter.js";
+export { readJson, isRecord, isZip, hasExtension } from "./core/file-utils.js";
+export { LighthouseAdapter, HarAdapter, WebpackStatsAdapter, ReactProfilerAdapter, SourceZipAdapter };
+
+/** A registry with every built-in adapter. Order matters: more specific detectors come first. */
+export function createDefaultAdapterRegistry(): AdapterRegistry {
+  return new AdapterRegistry()
+    .register(new LighthouseAdapter())
+    .register(new HarAdapter())
+    .register(new ReactProfilerAdapter())
+    .register(new WebpackStatsAdapter())
+    .register(new SourceZipAdapter());
+}

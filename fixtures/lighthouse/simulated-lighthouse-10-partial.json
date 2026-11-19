@@ -1,0 +1,42 @@
+{
+  "_simulated": true,
+  "_note": "SIMULATED FIXTURE: Lighthouse 10 report missing most metric audits.",
+  "lighthouseVersion": "10.4.0",
+  "finalUrl": "https://legacy.example.com/",
+  "configSettings": {
+    "formFactor": "mobile"
+  },
+  "categories": {
+    "performance": {
+      "score": 0.55
+    }
+  },
+  "audits": {
+    "largest-contentful-paint": {
+      "id": "largest-contentful-paint",
+      "score": 0.3,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 4400
+    },
+    "total-blocking-time": {
+      "id": "total-blocking-time",
+      "score": null,
+      "scoreDisplayMode": "error",
+      "errorMessage": "Trace failed"
+    },
+    "largest-contentful-paint-element": {
+      "id": "largest-contentful-paint-element",
+      "details": {
+        "type": "table",
+        "items": [
+          {
+            "node": {
+              "selector": "h1.title",
+              "nodeLabel": "Welcome"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

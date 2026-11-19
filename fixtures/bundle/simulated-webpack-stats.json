@@ -1,0 +1,33 @@
+{
+  "_simulated": true,
+  "version": "5.98.0",
+  "hash": "abc123",
+  "assets": [
+    {
+      "name": "main.js",
+      "size": 512000,
+      "chunks": [
+        0
+      ]
+    }
+  ],
+  "chunks": [
+    {
+      "id": 0,
+      "names": [
+        "main"
+      ],
+      "size": 512000,
+      "initial": true
+    }
+  ],
+  "modules": [
+    {
+      "name": "./node_modules/lodash/lodash.js",
+      "size": 540000,
+      "chunks": [
+        0
+      ]
+    }
+  ]
+}

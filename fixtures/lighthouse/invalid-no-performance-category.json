@@ -1,0 +1,11 @@
+{
+  "_simulated": true,
+  "lighthouseVersion": "12.2.1",
+  "finalUrl": "https://a11y-only.example.com/",
+  "categories": {
+    "accessibility": {
+      "score": 0.9
+    }
+  },
+  "audits": {}
+}

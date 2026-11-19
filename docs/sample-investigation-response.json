@@ -1,0 +1,508 @@
+{
+  "schemaVersion": 1,
+  "id": "107f9db7-ac77-4ca9-88a6-8e287995f997",
+  "createdAt": "2026-11-19T11:24:12.160Z",
+  "data": {
+    "project": {
+      "name": "shop.example.com",
+      "url": "https://shop.example.com/products?[REDACTED]",
+      "framework": "nextjs",
+      "frameworkEvidence": "Lighthouse stack pack detection: Next.js",
+      "formFactor": "mobile",
+      "toolVersions": {
+        "lighthouse": "12.2.1"
+      }
+    },
+    "files": [
+      {
+        "id": "file-1-41b695a6",
+        "name": "simulated-lighthouse-12-mobile.json",
+        "size": 7820,
+        "detectedFormat": "lighthouse",
+        "adapterId": "lighthouse-json",
+        "status": "parsed",
+        "messages": [
+          "This file is marked as simulated test data, not a real Lighthouse run."
+        ]
+      }
+    ],
+    "lighthouse": [
+      {
+        "fileId": "file-1-41b695a6",
+        "lighthouseVersion": "12.2.1",
+        "url": "https://shop.example.com/products?[REDACTED]",
+        "fetchTime": "2026-11-18T10:12:44.112Z",
+        "formFactor": "mobile",
+        "performanceScore": 38,
+        "lcpMs": 5210.3,
+        "cls": 0.182,
+        "fcpMs": 2840.6,
+        "tbtMs": 1340,
+        "speedIndexMs": 6120.8,
+        "lcpElement": {
+          "selector": "main > section.hero > img.hero-image",
+          "nodeLabel": "Autumn collection banner",
+          "snippet": "<img class=\"hero-image\" src=\"/_next/static/media/hero.4f2a.jpg\" alt=\"Autumn collection banner\" loading=\"lazy\">"
+        },
+        "unusedJavaScript": {
+          "auditId": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "estimatedSavingsBytes": 421888,
+          "estimatedSavingsMs": 1450,
+          "items": [
+            {
+              "url": "https://shop.example.com/_next/static/chunks/pages/_app-8c1d2e.js",
+              "totalBytes": 389120,
+              "wastedBytes": 231424,
+              "wastedPercent": 59.5
+            },
+            {
+              "url": "https://shop.example.com/_next/static/chunks/framework-2f9a1b.js",
+              "totalBytes": 143360,
+              "wastedBytes": 98304,
+              "wastedPercent": 68.6
+            },
+            {
+              "url": "https://cdn.thirdparty-chat.example/widget.js?[REDACTED]",
+              "totalBytes": 118784,
+              "wastedBytes": 92160,
+              "wastedPercent": 77.6
+            }
+          ]
+        },
+        "renderBlockingResources": {
+          "auditId": "render-blocking-resources",
+          "title": "Eliminate render-blocking resources",
+          "estimatedSavingsMs": 780,
+          "items": [
+            {
+              "url": "https://fonts.googleapis.com/css2?[REDACTED]",
+              "totalBytes": 1840,
+              "wastedMs": 630
+            },
+            {
+              "url": "https://shop.example.com/_next/static/css/b1e0f3.css",
+              "totalBytes": 48230,
+              "wastedMs": 330
+            }
+          ]
+        },
+        "imageOpportunities": [
+          {
+            "auditId": "uses-optimized-images",
+            "title": "Efficiently encode images",
+            "estimatedSavingsBytes": 0,
+            "estimatedSavingsMs": 0,
+            "items": []
+          },
+          {
+            "auditId": "modern-image-formats",
+            "title": "Serve images in next-gen formats",
+            "estimatedSavingsBytes": 292864,
+            "estimatedSavingsMs": 600,
+            "items": [
+              {
+                "url": "https://shop.example.com/_next/static/media/hero.4f2a.jpg",
+                "totalBytes": 402432,
+                "wastedBytes": 231424
+              },
+              {
+                "url": "https://shop.example.com/images/promo-banner.png",
+                "totalBytes": 96256,
+                "wastedBytes": 61440
+              }
+            ]
+          },
+          {
+            "auditId": "offscreen-images",
+            "title": "Defer offscreen images",
+            "estimatedSavingsBytes": 55296,
+            "estimatedSavingsMs": 0,
+            "items": [
+              {
+                "url": "https://shop.example.com/images/footer-badges.png",
+                "totalBytes": 55296,
+                "wastedBytes": 55296
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "bundle": [],
+    "reactProfiler": [],
+    "network": [],
+    "sourceCode": []
+  },
+  "analysis": {
+    "findings": [
+      {
+        "id": "cwv-tbt-file-1-41b695a6",
+        "title": "Total Blocking Time is poor (1.3 s)",
+        "category": "core-web-vitals",
+        "severity": "critical",
+        "confidence": 0.9,
+        "status": "confirmed",
+        "description": "TBT is 1.3 s on https://shop.example.com/products?[REDACTED], above the \"good\" threshold of 200 ms.",
+        "evidence": [
+          "Total Blocking Time measured at 1.3 s (Lighthouse 12.2.1, mobile lab run).",
+          "Thresholds: good <= 200 ms, poor > 600 ms (Lighthouse mobile scoring thresholds)."
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.total-blocking-time.numericValue",
+            "metric": "TBT"
+          }
+        ],
+        "impact": "The main thread is busy with long tasks, so taps and keypresses respond late. TBT is the lab proxy for INP.",
+        "recommendation": "Break up long tasks, reduce and defer JavaScript (code-split routes and heavy components), and move non-UI work off the main thread. Profile with the Performance panel to find the responsible scripts.",
+        "suggestedFix": "// Load heavy, non-critical client components on demand\nimport dynamic from \"next/dynamic\";\nconst Chart = dynamic(() => import(\"./Chart\"), { ssr: false });",
+        "severityRationale": "TBT 1.3 s is more than 2x the \"poor\" threshold (600 ms; Lighthouse mobile scoring thresholds).",
+        "dedupeKey": "metric:tbtMs:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "core-web-vitals"
+      },
+      {
+        "id": "cwv-lcp-file-1-41b695a6",
+        "title": "Largest Contentful Paint is poor (5.2 s)",
+        "category": "core-web-vitals",
+        "severity": "high",
+        "confidence": 0.9,
+        "status": "confirmed",
+        "description": "LCP is 5.2 s on https://shop.example.com/products?[REDACTED], above the \"good\" threshold of 2.5 s.",
+        "evidence": [
+          "Largest Contentful Paint measured at 5.2 s (Lighthouse 12.2.1, mobile lab run).",
+          "Thresholds: good <= 2.5 s, poor > 4.0 s (web.dev Core Web Vitals thresholds).",
+          "LCP element: main > section.hero > img.hero-image"
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.largest-contentful-paint.numericValue",
+            "metric": "LCP"
+          }
+        ],
+        "impact": "Users wait longer before the main content appears, which raises bounce rates. LCP is a Core Web Vital used in Google's page experience signals.",
+        "recommendation": "Find out what delays the LCP element: server response time, render-blocking resources, a late resource discovery, or its own load time. Preload or prioritise the LCP resource, and do not lazy-load it.",
+        "suggestedFix": "// Next.js: mark the above-the-fold hero image as high priority\nimport Image from \"next/image\";\n<Image src={hero} alt=\"...\" priority sizes=\"100vw\" />",
+        "sourceReference": "main > section.hero > img.hero-image",
+        "severityRationale": "LCP 5.2 s exceeds the \"poor\" threshold of 4.0 s (web.dev Core Web Vitals thresholds).",
+        "dedupeKey": "metric:lcpMs:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "core-web-vitals"
+      },
+      {
+        "id": "cwv-si-file-1-41b695a6",
+        "title": "Speed Index is poor (6.1 s)",
+        "category": "core-web-vitals",
+        "severity": "high",
+        "confidence": 0.9,
+        "status": "confirmed",
+        "description": "SI is 6.1 s on https://shop.example.com/products?[REDACTED], above the \"good\" threshold of 3.4 s.",
+        "evidence": [
+          "Speed Index measured at 6.1 s (Lighthouse 12.2.1, mobile lab run).",
+          "Thresholds: good <= 3.4 s, poor > 5.8 s (Lighthouse mobile scoring thresholds)."
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.speed-index.numericValue",
+            "metric": "SI"
+          }
+        ],
+        "impact": "Visible content fills in slowly during load, so the page feels sluggish.",
+        "recommendation": "Prioritise above-the-fold content: reduce render-blocking resources, lower main-thread work during load, and make sure critical fonts and images load early.",
+        "severityRationale": "SI 6.1 s exceeds the \"poor\" threshold of 5.8 s (Lighthouse mobile scoring thresholds).",
+        "dedupeKey": "metric:speedIndexMs:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "core-web-vitals"
+      },
+      {
+        "id": "cwv-cls-file-1-41b695a6",
+        "title": "Cumulative Layout Shift is in the \"needs improvement\" range (0.182)",
+        "category": "core-web-vitals",
+        "severity": "medium",
+        "confidence": 0.9,
+        "status": "confirmed",
+        "description": "CLS is 0.182 on https://shop.example.com/products?[REDACTED], above the \"good\" threshold of 0.100.",
+        "evidence": [
+          "Cumulative Layout Shift measured at 0.182 (Lighthouse 12.2.1, mobile lab run).",
+          "Thresholds: good <= 0.100, poor > 0.250 (web.dev Core Web Vitals thresholds)."
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.cumulative-layout-shift.numericValue",
+            "metric": "CLS"
+          }
+        ],
+        "impact": "Content moves while users read or tap, which causes mis-clicks and a poor perceived experience. CLS is a Core Web Vital.",
+        "recommendation": "Reserve space for images, embeds, ads and late-loading UI (set width/height or aspect-ratio), avoid inserting content above existing content, and use font-display strategies that limit layout shifts.",
+        "suggestedFix": "<!-- Explicit dimensions let the browser reserve space before the image loads -->\n<img src=\"/hero.webp\" width=\"1200\" height=\"600\" style=\"height: auto\" alt=\"...\" />\n\n/* Reserve space for content that loads late */\n.ad-slot { min-height: 250px; }",
+        "severityRationale": "CLS 0.182 is between \"good\" (0.100) and \"poor\" (0.250) (web.dev Core Web Vitals thresholds).",
+        "dedupeKey": "metric:cls:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "core-web-vitals"
+      },
+      {
+        "id": "cwv-fcp-file-1-41b695a6",
+        "title": "First Contentful Paint is in the \"needs improvement\" range (2.8 s)",
+        "category": "core-web-vitals",
+        "severity": "medium",
+        "confidence": 0.9,
+        "status": "confirmed",
+        "description": "FCP is 2.8 s on https://shop.example.com/products?[REDACTED], above the \"good\" threshold of 1.8 s.",
+        "evidence": [
+          "First Contentful Paint measured at 2.8 s (Lighthouse 12.2.1, mobile lab run).",
+          "Thresholds: good <= 1.8 s, poor > 3.0 s (web.dev FCP thresholds)."
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.first-contentful-paint.numericValue",
+            "metric": "FCP"
+          }
+        ],
+        "impact": "The screen stays blank longer, so users get no sign that the page is loading.",
+        "recommendation": "Reduce server response time, remove or defer render-blocking CSS/JS, and inline the critical CSS needed for the first paint.",
+        "severityRationale": "FCP 2.8 s is between \"good\" (1.8 s) and \"poor\" (3.0 s) (web.dev FCP thresholds).",
+        "dedupeKey": "metric:fcpMs:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "core-web-vitals"
+      },
+      {
+        "id": "lh-modern-image-formats-file-1-41b695a6",
+        "title": "Images are not served in modern formats",
+        "category": "images",
+        "severity": "medium",
+        "confidence": 0.75,
+        "status": "confirmed",
+        "description": "Serve images in next-gen formats. Savings figures are Lighthouse's own estimates for this lab run, not guaranteed improvements.",
+        "evidence": [
+          "Lighthouse audit \"modern-image-formats\" flagged 2 resource(s); Lighthouse-estimated savings: 286 KiB, 600 ms.",
+          "https://shop.example.com/_next/static/media/hero.4f2a.jpg \u2014 226 KiB wasted of 393 KiB",
+          "https://shop.example.com/images/promo-banner.png \u2014 60 KiB wasted of 94 KiB"
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.modern-image-formats.details.items[0]",
+            "resource": "https://shop.example.com/_next/static/media/hero.4f2a.jpg"
+          },
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.modern-image-formats.details.items[1]",
+            "resource": "https://shop.example.com/images/promo-banner.png"
+          }
+        ],
+        "impact": "Legacy formats (JPEG/PNG) are usually much larger than AVIF/WebP at similar visual quality.",
+        "recommendation": "Serve AVIF or WebP with fallbacks, using <picture> or the framework's image component.",
+        "suggestedFix": "// next.config.js\nmodule.exports = { images: { formats: [\"image/avif\", \"image/webp\"] } };",
+        "sourceReference": "https://shop.example.com/_next/static/media/hero.4f2a.jpg",
+        "severityRationale": "Estimated savings (286 KiB / 600 ms) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+        "dedupeKey": "opportunity:modern-image-formats:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "lighthouse-opportunities"
+      },
+      {
+        "id": "lh-render-blocking-resources-file-1-41b695a6",
+        "title": "Render-blocking resources delay the first paint",
+        "category": "render-blocking",
+        "severity": "medium",
+        "confidence": 0.75,
+        "status": "confirmed",
+        "description": "Eliminate render-blocking resources. Savings figures are Lighthouse's own estimates for this lab run, not guaranteed improvements.",
+        "evidence": [
+          "Lighthouse audit \"render-blocking-resources\" flagged 2 resource(s); Lighthouse-estimated savings: 780 ms.",
+          "https://fonts.googleapis.com/css2?[REDACTED] \u2014 of 2 KiB 630 ms blocking",
+          "https://shop.example.com/_next/static/css/b1e0f3.css \u2014 of 47 KiB 330 ms blocking"
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.render-blocking-resources.details.items[0]",
+            "resource": "https://fonts.googleapis.com/css2?[REDACTED]"
+          },
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.render-blocking-resources.details.items[1]",
+            "resource": "https://shop.example.com/_next/static/css/b1e0f3.css"
+          }
+        ],
+        "impact": "The browser cannot render anything until these stylesheets and synchronous scripts have downloaded and run.",
+        "recommendation": "Inline critical CSS, defer non-critical CSS, add `defer`/`async` to scripts that are not needed for the first render, and self-host or preconnect to critical third-party origins.",
+        "suggestedFix": "import Script from \"next/script\";\n<Script src=\"https://example.com/widget.js\" strategy=\"lazyOnload\" />",
+        "sourceReference": "https://fonts.googleapis.com/css2?[REDACTED]",
+        "severityRationale": "Estimated savings (780 ms) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+        "dedupeKey": "opportunity:render-blocking-resources:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "lighthouse-opportunities"
+      },
+      {
+        "id": "lh-unused-javascript-file-1-41b695a6",
+        "title": "Unused JavaScript shipped on load (~412 KiB)",
+        "category": "javascript",
+        "severity": "medium",
+        "confidence": 0.75,
+        "status": "confirmed",
+        "description": "Reduce unused JavaScript. Savings figures are Lighthouse's own estimates for this lab run, not guaranteed improvements.",
+        "evidence": [
+          "Lighthouse audit \"unused-javascript\" flagged 3 resource(s); Lighthouse-estimated savings: 412 KiB, 1.4 s.",
+          "https://shop.example.com/_next/static/chunks/pages/_app-8c1d2e.js \u2014 226 KiB wasted of 380 KiB",
+          "https://shop.example.com/_next/static/chunks/framework-2f9a1b.js \u2014 96 KiB wasted of 140 KiB",
+          "https://cdn.thirdparty-chat.example/widget.js?[REDACTED] \u2014 90 KiB wasted of 116 KiB"
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.unused-javascript.details.items[0]",
+            "resource": "https://shop.example.com/_next/static/chunks/pages/_app-8c1d2e.js"
+          },
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.unused-javascript.details.items[1]",
+            "resource": "https://shop.example.com/_next/static/chunks/framework-2f9a1b.js"
+          },
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.unused-javascript.details.items[2]",
+            "resource": "https://cdn.thirdparty-chat.example/widget.js?[REDACTED]"
+          }
+        ],
+        "impact": "Unused JavaScript is still downloaded, parsed and compiled, which delays interactivity on slower devices and networks.",
+        "recommendation": "Code-split by route and by interaction, lazy-load components that are not needed for the first view, and check large third-party scripts for lighter alternatives or deferred loading.",
+        "suggestedFix": "import dynamic from \"next/dynamic\";\nconst HeavyWidget = dynamic(() => import(\"@/components/HeavyWidget\"), { loading: () => <Skeleton /> });",
+        "sourceReference": "https://shop.example.com/_next/static/chunks/pages/_app-8c1d2e.js",
+        "severityRationale": "Estimated savings (412 KiB / 1.4 s) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+        "dedupeKey": "opportunity:unused-javascript:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "lighthouse-opportunities"
+      },
+      {
+        "id": "lh-offscreen-images-file-1-41b695a6",
+        "title": "Offscreen images are loaded eagerly",
+        "category": "images",
+        "severity": "low",
+        "confidence": 0.75,
+        "status": "confirmed",
+        "description": "Defer offscreen images. Savings figures are Lighthouse's own estimates for this lab run, not guaranteed improvements.",
+        "evidence": [
+          "Lighthouse audit \"offscreen-images\" flagged 1 resource(s); Lighthouse-estimated savings: 54 KiB, 0 ms.",
+          "https://shop.example.com/images/footer-badges.png \u2014 54 KiB wasted of 54 KiB"
+        ],
+        "evidenceRefs": [
+          {
+            "fileId": "file-1-41b695a6",
+            "source": "lighthouse",
+            "path": "audits.offscreen-images.details.items[0]",
+            "resource": "https://shop.example.com/images/footer-badges.png"
+          }
+        ],
+        "impact": "Below-the-fold images are downloaded during the initial load, competing with critical resources.",
+        "recommendation": "Lazy-load images that are not visible in the initial viewport. Never lazy-load the LCP image.",
+        "suggestedFix": "<img src=\"/gallery-1.webp\" loading=\"lazy\" decoding=\"async\" alt=\"...\" />",
+        "sourceReference": "https://shop.example.com/images/footer-badges.png",
+        "severityRationale": "Estimated savings (54 KiB) are below the medium rule (100 KiB / 150 ms).",
+        "dedupeKey": "opportunity:offscreen-images:https://shop.example.com/products?[REDACTED]:mobile",
+        "analyzerId": "lighthouse-opportunities"
+      }
+    ],
+    "analyzersRun": [
+      "core-web-vitals",
+      "lighthouse-opportunities"
+    ],
+    "analyzersSkipped": [],
+    "severityCounts": {
+      "critical": 1,
+      "high": 2,
+      "medium": 5,
+      "low": 1
+    }
+  },
+  "ai": {
+    "status": "disabled"
+  },
+  "optimizationPlan": [
+    {
+      "rank": 1,
+      "findingId": "cwv-tbt-file-1-41b695a6",
+      "title": "Total Blocking Time is poor (1.3 s)",
+      "severity": "critical",
+      "rationale": "Critical severity, confirmed, confidence 90%. TBT 1.3 s is more than 2x the \"poor\" threshold (600 ms; Lighthouse mobile scoring thresholds).",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 2,
+      "findingId": "cwv-lcp-file-1-41b695a6",
+      "title": "Largest Contentful Paint is poor (5.2 s)",
+      "severity": "high",
+      "rationale": "High severity, confirmed, confidence 90%. LCP 5.2 s exceeds the \"poor\" threshold of 4.0 s (web.dev Core Web Vitals thresholds).",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 3,
+      "findingId": "cwv-si-file-1-41b695a6",
+      "title": "Speed Index is poor (6.1 s)",
+      "severity": "high",
+      "rationale": "High severity, confirmed, confidence 90%. SI 6.1 s exceeds the \"poor\" threshold of 5.8 s (Lighthouse mobile scoring thresholds).",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 4,
+      "findingId": "cwv-cls-file-1-41b695a6",
+      "title": "Cumulative Layout Shift is in the \"needs improvement\" range (0.182)",
+      "severity": "medium",
+      "rationale": "Medium severity, confirmed, confidence 90%. CLS 0.182 is between \"good\" (0.100) and \"poor\" (0.250) (web.dev Core Web Vitals thresholds).",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 5,
+      "findingId": "cwv-fcp-file-1-41b695a6",
+      "title": "First Contentful Paint is in the \"needs improvement\" range (2.8 s)",
+      "severity": "medium",
+      "rationale": "Medium severity, confirmed, confidence 90%. FCP 2.8 s is between \"good\" (1.8 s) and \"poor\" (3.0 s) (web.dev FCP thresholds).",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 6,
+      "findingId": "lh-modern-image-formats-file-1-41b695a6",
+      "title": "Images are not served in modern formats",
+      "severity": "medium",
+      "rationale": "Medium severity, confirmed, confidence 75%. Estimated savings (286 KiB / 600 ms) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 7,
+      "findingId": "lh-render-blocking-resources-file-1-41b695a6",
+      "title": "Render-blocking resources delay the first paint",
+      "severity": "medium",
+      "rationale": "Medium severity, confirmed, confidence 75%. Estimated savings (780 ms) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 8,
+      "findingId": "lh-unused-javascript-file-1-41b695a6",
+      "title": "Unused JavaScript shipped on load (~412 KiB)",
+      "severity": "medium",
+      "rationale": "Medium severity, confirmed, confidence 75%. Estimated savings (412 KiB / 1.4 s) meet the medium rule (>= 100 KiB or >= 150 ms). Opportunities are capped at medium because savings are tool estimates.",
+      "rationaleSource": "rules"
+    },
+    {
+      "rank": 9,
+      "findingId": "lh-offscreen-images-file-1-41b695a6",
+      "title": "Offscreen images are loaded eagerly",
+      "severity": "low",
+      "rationale": "Low severity, confirmed, confidence 75%. Estimated savings (54 KiB) are below the medium rule (100 KiB / 150 ms).",
+      "rationaleSource": "rules"
+    }
+  ],
+  "disclaimers": [
+    "Lighthouse metrics come from a lab run under simulated conditions and can differ from real-user (field) data.",
+    "Savings figures are estimates produced by the reporting tool, not guaranteed improvements."
+  ]
+}

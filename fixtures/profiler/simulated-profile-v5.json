@@ -1,0 +1,24 @@
+{
+  "_simulated": true,
+  "version": 5,
+  "dataForRoots": [
+    {
+      "commitData": [
+        {
+          "duration": 42.5,
+          "timestamp": 1000,
+          "fiberActualDurations": [
+            [
+              1,
+              40.1
+            ]
+          ]
+        }
+      ],
+      "displayName": "App",
+      "rootID": 1,
+      "snapshots": []
+    }
+  ],
+  "timelineData": []
+}

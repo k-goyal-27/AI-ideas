@@ -1,2 +1,86 @@
-# AI-ideas
+# AI Frontend Performance Investigator
 
+A Chrome extension (Manifest V3 side panel) and a Fastify backend that investigate React and Next.js performance from uploaded reports. Rule-based analysis produces evidence-backed findings with transparent severity. An optional LLM explains the findings and helps prioritise them, but it cannot invent evidence or overrule severity.
+
+> **Status: first deliverable.** Lighthouse reports are fully analyzed from end to end. HAR, webpack stats, React Profiler and source-ZIP uploads are *detected* and reported as "not analyzed yet". See [docs/roadmap.md](docs/roadmap.md).
+
+- [Architecture](docs/architecture.md)
+- [Sample investigation response](docs/sample-investigation-response.json) (generated from a simulated fixture, with AI off)
+
+## Requirements
+
+- Node.js 20.19 or later
+- pnpm 12 (pinned through `packageManager`; `corepack enable` picks it up)
+- Chrome 116 or later
+
+## Setup
+
+```bash
+pnpm install
+cp .env.example .env      # optional: configure AI (see below)
+```
+
+## Run the backend
+
+```bash
+pnpm dev:api              # http://127.0.0.1:8787, reloads on change
+curl http://127.0.0.1:8787/api/health
+curl -F files=@fixtures/lighthouse/simulated-lighthouse-12-mobile.json \
+     -F useAI=false http://127.0.0.1:8787/api/analyze
+```
+
+Production build: `pnpm build:api && node apps/api/dist/server.js`.
+
+## Build and load the extension
+
+```bash
+pnpm build:extension      # or: pnpm dev:extension (rebuilds on change)
+```
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select `apps/extension/dist`.
+3. Click the toolbar icon. The side panel opens.
+4. Drop a Lighthouse JSON report into the panel. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
+
+After rebuilding, click the reload icon on the extension card. If the API is not on `http://localhost:8787`, click the status chip in the panel header to change the URL.
+
+For a locked-down deployment, set `ALLOWED_EXTENSION_IDS` to your extension ID (shown on `chrome://extensions`).
+
+## AI providers
+
+AI is **off by default** (`AI_PROVIDER=none`): you get rule-based findings only. When AI is enabled on the server, every analysis still needs the developer's consent, given through a toggle in the panel. The panel shows whether the provider is local or external. Raw files are never sent. The provider receives only redacted metrics and findings.
+
+| Provider | Cost | `.env` |
+|---|---|---|
+| **Ollama** (local, private) | Free | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=http://localhost:11434/v1` `AI_MODEL=qwen2.5-coder:7b` |
+| LM Studio (local) | Free | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=http://localhost:1234/v1` `AI_MODEL=<loaded model>` |
+| Groq | Free tier | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=https://api.groq.com/openai/v1` `AI_MODEL=llama-3.3-70b-versatile` `AI_API_KEY=…` |
+| OpenRouter | `:free` models | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=https://openrouter.ai/api/v1` `AI_MODEL=<model>:free` `AI_API_KEY=…` |
+| Google Gemini | Free tier | `AI_PROVIDER=gemini` `GEMINI_API_KEY=…` `GEMINI_MODEL=gemini-2.5-flash` |
+
+Ollama quick start: `brew install ollama && ollama serve`, then `ollama pull qwen2.5-coder:7b`.
+
+> **Privacy:** on free hosted tiers, the provider may use your prompts to improve its models. For private code, use Ollama or LM Studio.
+
+## Tests
+
+```bash
+pnpm typecheck            # strict tsc across all packages
+pnpm test                 # Vitest unit and API tests
+pnpm exec playwright install chromium   # once
+pnpm test:e2e             # builds everything, loads the extension in Chromium, runs the real API with AI off
+```
+
+## Layout
+
+```
+apps/extension          MV3 side panel (React, Vite, Tailwind)
+apps/api                Fastify API (routes, controller, investigation service)
+packages/shared-types   Zod schemas and types shared by every layer
+packages/data-adapters  Format detection, validation and normalization; redaction
+packages/analysis-engine Rule-based analyzers, severity scoring, dedupe
+packages/ai-engine      LLM providers, prompts, output schema and guardrails
+fixtures/               Simulated test reports (clearly labeled)
+e2e/                    Playwright extension test
+docs/                   Architecture, roadmap, sample response
+```

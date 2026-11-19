@@ -1,0 +1,201 @@
+{
+  "_simulated": true,
+  "_note": "SIMULATED FIXTURE: a fast page with no threshold violations.",
+  "lighthouseVersion": "12.2.1",
+  "requestedUrl": "https://fast.example.com/",
+  "finalUrl": "https://fast.example.com/",
+  "finalDisplayedUrl": "https://fast.example.com/",
+  "fetchTime": "2026-11-18T10:12:44.112Z",
+  "userAgent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  "configSettings": {
+    "formFactor": "desktop",
+    "throttlingMethod": "simulate",
+    "screenEmulation": {
+      "mobile": true,
+      "width": 412,
+      "height": 823
+    }
+  },
+  "categories": {
+    "performance": {
+      "id": "performance",
+      "title": "Performance",
+      "score": 0.97,
+      "auditRefs": []
+    }
+  },
+  "stackPacks": [],
+  "audits": {
+    "first-contentful-paint": {
+      "id": "first-contentful-paint",
+      "title": "First Contentful Paint",
+      "score": 0.42,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 620,
+      "numericUnit": "millisecond",
+      "displayValue": "2.8 s"
+    },
+    "largest-contentful-paint": {
+      "id": "largest-contentful-paint",
+      "title": "Largest Contentful Paint",
+      "score": 0.12,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 980,
+      "numericUnit": "millisecond",
+      "displayValue": "5.2 s"
+    },
+    "cumulative-layout-shift": {
+      "id": "cumulative-layout-shift",
+      "title": "Cumulative Layout Shift",
+      "score": 0.67,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 0.01,
+      "numericUnit": "unitless",
+      "displayValue": "0.182"
+    },
+    "total-blocking-time": {
+      "id": "total-blocking-time",
+      "title": "Total Blocking Time",
+      "score": 0.08,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 40,
+      "numericUnit": "millisecond",
+      "displayValue": "1,340 ms"
+    },
+    "speed-index": {
+      "id": "speed-index",
+      "title": "Speed Index",
+      "score": 0.31,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 900,
+      "numericUnit": "millisecond",
+      "displayValue": "6.1 s"
+    },
+    "largest-contentful-paint-element": {
+      "id": "largest-contentful-paint-element",
+      "title": "Largest Contentful Paint element",
+      "score": 0,
+      "scoreDisplayMode": "metricSavings",
+      "displayValue": "5,210 ms",
+      "details": {
+        "type": "list",
+        "items": [
+          {
+            "type": "table",
+            "headings": [],
+            "items": [
+              {
+                "node": {
+                  "type": "node",
+                  "selector": "main > section.hero > img.hero-image",
+                  "nodeLabel": "Autumn collection banner",
+                  "snippet": "<img class=\"hero-image\" src=\"/_next/static/media/hero.4f2a.jpg\" alt=\"Autumn collection banner\" loading=\"lazy\">"
+                }
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "headings": [],
+            "items": [
+              {
+                "phase": "TTFB",
+                "timing": 610
+              },
+              {
+                "phase": "Load Delay",
+                "timing": 2380
+              },
+              {
+                "phase": "Load Time",
+                "timing": 1640
+              },
+              {
+                "phase": "Render Delay",
+                "timing": 580
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "unused-javascript": {
+      "id": "unused-javascript",
+      "title": "Reduce unused JavaScript",
+      "score": 0,
+      "scoreDisplayMode": "metricSavings",
+      "displayValue": "Est savings of 412 KiB",
+      "details": {
+        "type": "opportunity",
+        "overallSavingsMs": 0,
+        "overallSavingsBytes": 0,
+        "items": []
+      }
+    },
+    "render-blocking-resources": {
+      "id": "render-blocking-resources",
+      "title": "Eliminate render-blocking resources",
+      "score": 0,
+      "scoreDisplayMode": "metricSavings",
+      "displayValue": "Est savings of 780 ms",
+      "details": {
+        "type": "opportunity",
+        "overallSavingsMs": 0,
+        "items": [],
+        "overallSavingsBytes": 0
+      }
+    },
+    "modern-image-formats": {
+      "id": "modern-image-formats",
+      "title": "Serve images in next-gen formats",
+      "score": 0,
+      "scoreDisplayMode": "metricSavings",
+      "displayValue": "Est savings of 286 KiB",
+      "details": {
+        "type": "opportunity",
+        "overallSavingsMs": 0,
+        "overallSavingsBytes": 0,
+        "items": []
+      }
+    },
+    "offscreen-images": {
+      "id": "offscreen-images",
+      "title": "Defer offscreen images",
+      "score": 0.5,
+      "scoreDisplayMode": "metricSavings",
+      "displayValue": "Est savings of 54 KiB",
+      "details": {
+        "type": "opportunity",
+        "overallSavingsMs": 0,
+        "overallSavingsBytes": 0,
+        "items": []
+      }
+    },
+    "uses-optimized-images": {
+      "id": "uses-optimized-images",
+      "title": "Efficiently encode images",
+      "score": 1,
+      "scoreDisplayMode": "metricSavings",
+      "details": {
+        "type": "opportunity",
+        "overallSavingsMs": 0,
+        "overallSavingsBytes": 0,
+        "items": []
+      }
+    },
+    "uses-responsive-images": {
+      "id": "uses-responsive-images",
+      "title": "Properly size images",
+      "score": null,
+      "scoreDisplayMode": "notApplicable"
+    },
+    "interactive": {
+      "id": "interactive",
+      "title": "Time to Interactive",
+      "score": 0.21,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 9870,
+      "numericUnit": "millisecond"
+    }
+  }
+}

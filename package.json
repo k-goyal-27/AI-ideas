@@ -1,0 +1,26 @@
+{
+  "name": "ai-frontend-investigator",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI-assisted performance investigation for React and Next.js applications.",
+  "type": "module",
+  "packageManager": "pnpm@12.1.0",
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "dev:api": "pnpm --filter @afi/api dev",
+    "dev:extension": "pnpm --filter @afi/extension dev",
+    "build": "pnpm -r build",
+    "build:api": "pnpm --filter @afi/api build",
+    "build:extension": "pnpm --filter @afi/extension build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "^20.19.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

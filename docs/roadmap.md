@@ -1,0 +1,57 @@
+# Roadmap
+
+## Done (first deliverable)
+
+- [x] Monorepo with pnpm workspaces, strict TypeScript, Vitest and Playwright
+- [x] Shared Zod schemas for every model in the spec (ProjectMetadata, UploadedFileMetadata, the five metric models, NormalizedPerformanceData, PerformanceFinding, PerformanceAnalysisResult, InvestigationReport, API contracts)
+- [x] Adapter architecture: interface, registry, detection, per-file status, redaction helpers
+- [x] **Lighthouse adapter (complete):**
+  - Metrics: LCP, CLS, FCP, TBT, Speed Index and the performance score
+  - Opportunities: unused JS, render-blocking resources, images
+  - Metadata: the LCP element, plus framework detection through stack packs
+- [x] Detection only, reported as `unsupported-yet`: HAR, webpack stats, React Profiler export, source ZIP
+- [x] Analysis engine: registry, Core Web Vitals analyzer, Lighthouse opportunities analyzer, transparent severity, dedupe, prioritisation
+- [x] AI engine: OpenAI-compatible provider (Ollama, Groq, OpenRouter, LM Studio, OpenAI) and Gemini provider; prompt with an untrusted-data boundary; output schema; guardrails; one retry; graceful degradation
+- [x] Fastify API: `GET /api/health` and `POST /api/analyze`; upload limits; CORS; rate limiting; centralized errors; Zod-validated environment; in-memory processing
+- [x] MV3 side panel:
+  - Upload: drag-and-drop and file picker, detection chips, remove a file
+  - AI consent: toggle with a local/external indicator
+  - Progress: measured upload progress, then an indeterminate state while the server works
+  - Dashboard: Overview, Metrics, Issues and Plan; empty, loading and error states; New investigation
+- [x] Architecture doc, and a sample response (`docs/sample-investigation-response.json`, generated from the simulated fixture with AI off)
+
+## Not yet verified
+
+- [ ] A live LLM call. The provider HTTP contracts are unit-tested with a mocked `fetch`, but no real Ollama, Groq or Gemini model has been run against the prompt yet. Prompt quality with small local models needs testing.
+- [ ] A **real** Lighthouse report from a sample React or Next.js app (all fixtures are simulated).
+
+## Phase 2: remaining adapters
+
+- [ ] **HAR**:
+  - Request timings, DNS and connect times, transfer sizes, repeated requests
+  - Redaction: headers, cookies, query strings, POST bodies, response content
+- [ ] **Webpack stats**:
+  - Chunk and initial-chunk sizes, largest modules, duplicate packages
+  - Pluggable parsers for Vite/Rollup (`rollup-plugin-visualizer`) and the Next.js build manifest
+- [ ] **React Profiler**:
+  - Parse DevTools export v5 (commit durations, per-fiber durations, change descriptions)
+  - Fail gracefully on unknown versions
+- [ ] **Source ZIP**:
+  - A streaming unzip that rejects path traversal and enforces entry count and size caps
+  - Ignore `node_modules`, `.next`, `dist`, `build`, `.git`, `.env*` and key/cert files
+  - AST analysis with the TypeScript Compiler API, covering useEffect dependency patterns, expensive work during render, list keys, heavy imports and missed `dynamic()`/`lazy()` opportunities
+  - Every source-code finding is reported as `potential`
+
+## Phase 3: analyzers
+
+- [ ] Bundle, network, React rendering and static source analyzers
+- [ ] Cross-source dedupe and correlation, e.g. raise confidence when a heavy import found in source also appears among Lighthouse's unused-JS URLs
+- [ ] Extra Lighthouse rules: `lcp-lazy-loaded`, `prioritize-lcp-image`, LCP phase breakdown, third-party summary
+
+## Phase 4 to 6
+
+- [ ] Send relevant source snippets to the AI, with a user-visible preview of exactly what will be sent
+- [ ] Testing against sample React (Vite) and Next.js apps in CI
+- [ ] Security review; optional API-key auth for shared deployments
+- [ ] Live page analysis (`activeTab` with a Lighthouse or PerformanceObserver collector)
+- [ ] CLI and CI entry points reusing `data-adapters` and `analysis-engine`
