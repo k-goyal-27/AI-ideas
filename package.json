@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev:api": "pnpm --filter @afi/api dev",
+    "stop:api": "pnpm --filter @afi/api stop",
     "dev:extension": "pnpm --filter @afi/extension dev",
     "build": "pnpm -r build",
     "build:api": "pnpm --filter @afi/api build",
