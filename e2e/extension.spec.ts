@@ -3,6 +3,7 @@ import { type BrowserContext, chromium, expect, test } from "@playwright/test";
 
 const EXTENSION_PATH = fileURLToPath(new URL("../apps/extension/dist", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/lighthouse/simulated-lighthouse-12-mobile.json", import.meta.url));
+const SOURCE_DIR = fileURLToPath(new URL("../fixtures/source/sample-next-shop", import.meta.url));
 const HAR = fileURLToPath(new URL("../fixtures/har/simulated-minimal.har", import.meta.url));
 
 let context: BrowserContext;
@@ -58,7 +59,34 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
 
   // New investigation resets the panel
   await page.getByRole("button", { name: "New investigation" }).click();
-  await expect(page.getByText("Drop performance reports here")).toBeVisible();
+  await expect(page.getByText("Drop a Lighthouse report here")).toBeVisible();
+});
+
+test("links Lighthouse problems to exact source locations from a project folder", async () => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/index.html`);
+  await expect(page.getByText("API connected")).toBeVisible();
+
+  await page.getByTestId("folder-input").setInputFiles(SOURCE_DIR);
+  await expect(page.getByText("sample-next-shop/")).toBeVisible();
+  // node_modules, .env, public/ and test files are skipped before anything is read
+  await expect(page.getByText(/12 source files .* skipped 2 folders/)).toBeVisible();
+
+  await page.getByTestId("file-input").setInputFiles(FIXTURE);
+  await page.getByRole("button", { name: /Analyze 2 file/ }).click();
+
+  await expect(page.getByText(/findings from 3 analyzer/)).toBeVisible();
+  await page.getByRole("tab", { name: /Issues/ }).click();
+  const rootCause = page.getByRole("button", { name: /Slow LCP caused by a lazy-loaded hero image in components\/Hero.tsx:7/ });
+  await expect(rootCause).toBeVisible();
+  await rootCause.click();
+  await expect(page.getByText(/Matched to your code by image file "hero.jpg"/)).toBeVisible();
+  await page.screenshot({ path: "test-results/source-issues.png", fullPage: true });
+
+  await page.getByRole("tab", { name: "Plan" }).click();
+  await page.screenshot({ path: "test-results/source-plan.png", fullPage: true });
+  await page.getByRole("tab", { name: "Metrics" }).click();
+  await expect(page.getByText("Next.js (app router)")).toBeVisible();
 });
 
 test("rejects unsupported files before upload", async () => {

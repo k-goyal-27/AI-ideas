@@ -1,8 +1,19 @@
 # AI Frontend Performance Investigator
 
-A Chrome extension (Manifest V3 side panel) and a Fastify backend that investigate React and Next.js performance from uploaded reports. Rule-based analysis produces evidence-backed findings with transparent severity. An optional LLM explains the findings and helps prioritise them, but it cannot invent evidence or overrule severity.
+**Lighthouse tells you *that* a page is slow. This tool tells you *which file and line* makes it slow, and how to fix it in React/Next.js.**
 
-> **Status: first deliverable.** Lighthouse reports are fully analyzed from end to end. HAR, webpack stats, React Profiler and source-ZIP uploads are *detected* and reported as "not analyzed yet". See [docs/roadmap.md](docs/roadmap.md).
+A Chrome extension (Manifest V3 side panel) and a Fastify backend. You select a project folder and, optionally, a Lighthouse report of the same app. The tool then:
+- analyzes the source code with the TypeScript compiler (parsed, never executed)
+- links Lighthouse measurements to the exact components that cause them
+- produces evidence-backed findings with transparent severity and one prioritized fix plan
+
+An optional LLM (Gemini, Ollama, Groq and others) explains the findings, but it cannot invent evidence or overrule severity.
+
+> **Status:**
+> - **Analyzed:** source code and Lighthouse reports.
+> - **Detected but not analyzed yet:** HAR, webpack stats and React Profiler uploads.
+>
+> See [docs/roadmap.md](docs/roadmap.md). Presenting it? See [docs/demo-guide.md](docs/demo-guide.md).
 
 - [Architecture](docs/architecture.md)
 - [Sample investigation response](docs/sample-investigation-response.json) (generated from a simulated fixture, with AI off)
@@ -40,11 +51,18 @@ pnpm build:extension      # or: pnpm dev:extension (rebuilds on change)
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select `apps/extension/dist`.
 3. Click the toolbar icon. The side panel opens.
-4. Drop a Lighthouse JSON report into the panel. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
+4. Click **Select project folder** and choose your React/Next.js project root. Only source files, `package.json` and `next.config` are read; `node_modules`, build output, `.env` files and keys are skipped.
+5. Optionally, drop a Lighthouse JSON report of the same app into the panel, then click **Analyze**. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
 
 After rebuilding, click the reload icon on the extension card. If the API is not on `http://localhost:8787`, click the status chip in the panel header to change the URL.
 
 For a locked-down deployment, set `ALLOWED_EXTENSION_IDS` to your extension ID (shown on `chrome://extensions`).
+
+## Command line (no browser)
+
+```bash
+pnpm analyze /path/to/project [/path/to/lighthouse.json] [--ai]
+```
 
 ## AI providers
 
@@ -80,6 +98,7 @@ packages/shared-types   Zod schemas and types shared by every layer
 packages/data-adapters  Format detection, validation and normalization; redaction
 packages/analysis-engine Rule-based analyzers, severity scoring, dedupe
 packages/ai-engine      LLM providers, prompts, output schema and guardrails
+packages/source-scanner AST scanner for React/Next.js source (TypeScript compiler API, Node-only)
 fixtures/               Simulated test reports (clearly labeled)
 e2e/                    Playwright extension test
 docs/                   Architecture, roadmap, sample response

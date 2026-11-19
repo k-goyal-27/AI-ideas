@@ -8,3 +8,7 @@ playwright-report/
 test-results/
 .DS_Store
 *.log
+
+# The source fixture deliberately contains these to prove they are never uploaded.
+!fixtures/source/sample-next-shop/node_modules/
+!fixtures/source/sample-next-shop/.env

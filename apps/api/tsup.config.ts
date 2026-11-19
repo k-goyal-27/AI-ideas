@@ -9,4 +9,6 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   noExternal: [/^@afi\//],
+  // The TypeScript compiler (used by the source scanner) is CommonJS and large: load it from node_modules.
+  external: ["typescript"],
 });

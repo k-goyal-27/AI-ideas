@@ -1,5 +1,5 @@
 import { formatBytes, formatMs, rateMetric, thresholdsFor, type MetricThreshold, type Rating } from "@afi/analysis-engine";
-import type { InvestigationReport, LighthouseMetrics } from "@afi/shared-types";
+import type { InvestigationReport, LighthouseMetrics, SourceCodeAnalysis } from "@afi/shared-types";
 import { Card, Chip, EmptyState, SectionTitle } from "../../components/ui";
 
 const RATING_STYLE: Record<Rating, { tone: "good" | "warn" | "bad"; label: string }> = {
@@ -18,6 +18,14 @@ export function MetricsPanel({ report }: { report: InvestigationReport }) {
           <EmptyState title="No Lighthouse report">Upload a Lighthouse JSON report to see lab metrics.</EmptyState>
         ) : (
           data.lighthouse.map((l) => <LighthouseCard key={l.fileId} metrics={l} />)
+        )}
+      </div>
+      <div>
+        <SectionTitle>Source code</SectionTitle>
+        {data.sourceCode.length === 0 ? (
+          <EmptyState title="No project folder selected">Select the project folder to locate problems in your code.</EmptyState>
+        ) : (
+          data.sourceCode.map((s) => <SourceCard key={s.fileId} source={s} />)
         )}
       </div>
       <Planned title="Bundle summary" what="webpack stats.json" />
@@ -72,6 +80,31 @@ function MetricTile({ t, value }: { t: MetricThreshold; value: number | undefine
       <p className="text-[15px] font-semibold">{display}</p>
       <Chip tone={RATING_STYLE[rating].tone}>{RATING_STYLE[rating].label}</Chip>
     </div>
+  );
+}
+
+function SourceCard({ source }: { source: SourceCodeAnalysis }) {
+  const heavy = [...new Set(source.heavyImports.filter((i) => i.runtime !== "server").map((i) => i.packageName))];
+  const rows: [string, string][] = [
+    ["Framework", `${source.framework === "nextjs" ? "Next.js" : source.framework === "react" ? "React" : "Unknown"}${source.nextRouter ? ` (${source.nextRouter} router)` : ""}`],
+    ["Files analyzed", String(source.filesAnalyzed)],
+    ["Large libraries imported", heavy.length ? heavy.join(", ") : "none from the known list"],
+    ["Images in JSX", String(source.images.length)],
+    ["Script tags in JSX", String(source.scripts.length)],
+  ];
+  return (
+    <Card className="p-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {source.frameworkEvidence && <p className="mt-2 text-[11px] text-muted">{source.frameworkEvidence}</p>}
+      {source.parseErrors.length > 0 && <p className="mt-1 text-[11px] text-sev-medium">{source.parseErrors.length} file(s) could not be parsed.</p>}
+    </Card>
   );
 }
 

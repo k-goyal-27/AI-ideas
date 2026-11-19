@@ -1,0 +1,14 @@
+{
+  "name": "sample-next-shop",
+  "private": true,
+  "description": "SIMULATED FIXTURE: a tiny Next.js app with deliberate performance mistakes, used only by tests.",
+  "dependencies": {
+    "next": "14.2.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "moment": "2.30.1",
+    "lodash": "4.17.21",
+    "recharts": "2.12.7",
+    "exceljs": "4.4.0"
+  }
+}

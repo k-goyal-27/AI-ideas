@@ -25,9 +25,9 @@ export function UploadZone({ onFiles, disabled }: { onFiles: (files: File[]) => 
         over ? "border-accent bg-accent/5" : "border-line hover:border-muted"
       } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
     >
-      <p className="font-medium">Drop performance reports here</p>
+      <p className="font-medium">Drop a Lighthouse report here</p>
       <p className="mt-1 text-muted">or click to choose files</p>
-      <p className="mt-2 text-[11px] text-muted">Lighthouse JSON · HAR · webpack stats · React Profiler · source ZIP</p>
+      <p className="mt-2 text-[11px] text-muted">Lighthouse JSON of the same app links measured problems to your code</p>
       <input
         ref={input}
         type="file"

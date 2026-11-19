@@ -130,22 +130,82 @@ export const NetworkMetricsSchema = z.object({
 });
 export type NetworkMetrics = z.infer<typeof NetworkMetricsSchema>;
 
-// ---------------------------------------------------------------- Source code (planned: Phase 2)
+// ---------------------------------------------------------------- Source code
 
-export const SourcePatternSchema = z.object({
-  ruleId: z.string(),
+/** Where in the uploaded source a fact was found. Paths are relative to the selected folder. */
+const SourceLocationSchema = z.object({
   file: z.string(),
-  line: z.number().int().optional(),
+  line: z.number().int().positive(),
+  /** Enclosing React component or function, when it can be determined. */
   component: z.string().optional(),
-  message: z.string(),
+  /** The source line, trimmed and truncated. */
   snippet: z.string().optional(),
 });
+export type SourceLocation = z.infer<typeof SourceLocationSchema>;
+
+/** A rule match found by static (AST) analysis. Always a *potential* issue until runtime evidence confirms it. */
+export const SourcePatternSchema = SourceLocationSchema.extend({
+  ruleId: z.string(),
+  message: z.string(),
+});
+export type SourcePattern = z.infer<typeof SourcePatternSchema>;
+
+export const SourceImageSchema = SourceLocationSchema.extend({
+  tag: z.enum(["img", "Image"]),
+  src: z.string().optional(),
+  className: z.string().optional(),
+  alt: z.string().optional(),
+  loading: z.string().optional(),
+  priority: z.boolean(),
+  fetchPriority: z.string().optional(),
+  /** The nearest package.json depends on next (relevant for monorepos mixing frameworks). */
+  inNextApp: z.boolean(),
+  runtime: z.enum(["client", "server", "unknown"]),
+});
+export type SourceImage = z.infer<typeof SourceImageSchema>;
+
+export const SourceScriptSchema = SourceLocationSchema.extend({
+  tag: z.enum(["script", "Script"]),
+  src: z.string().optional(),
+  async: z.boolean(),
+  defer: z.boolean(),
+  strategy: z.string().optional(),
+});
+export type SourceScript = z.infer<typeof SourceScriptSchema>;
+
+export const SourceImportSchema = SourceLocationSchema.extend({
+  packageName: z.string(),
+  specifier: z.string(),
+  kind: z.enum(["static", "dynamic", "require"]),
+  /** default / namespace / named / side-effect */
+  style: z.enum(["default", "namespace", "named", "side-effect", "dynamic"]),
+  /**
+   * Where the importing file runs:
+   * server  - route handlers, API routes, middleware, "use server"/server-only files, build scripts
+   * client  - "use client" files, Next.js pages-router pages, any file in a non-Next React app
+   * unknown - e.g. App Router components without a directive (server unless imported by a client component)
+   */
+  runtime: z.enum(["client", "server", "unknown"]),
+  /** True when the importing file is itself loaded lazily via import() (next/dynamic, React.lazy). */
+  importerLoadedLazily: z.boolean(),
+});
+export type SourceImport = z.infer<typeof SourceImportSchema>;
 
 export const SourceCodeAnalysisSchema = z.object({
   fileId: z.string(),
+  projectName: z.string().optional(),
+  framework: z.enum(["react", "nextjs", "unknown"]),
+  frameworkEvidence: z.string().optional(),
+  nextRouter: z.enum(["app", "pages", "both"]).optional(),
   filesAnalyzed: z.number().int().nonnegative(),
   filesSkipped: z.number().int().nonnegative(),
+  parseErrors: z.array(z.string()),
   dependencies: z.record(z.string(), z.string()),
+  /** Imports of packages that are known to be large (from a curated list). */
+  heavyImports: z.array(SourceImportSchema),
+  images: z.array(SourceImageSchema),
+  scripts: z.array(SourceScriptSchema),
   patterns: z.array(SourcePatternSchema),
+  config: z.object({ imagesUnoptimized: z.boolean().optional() }),
 });
 export type SourceCodeAnalysis = z.infer<typeof SourceCodeAnalysisSchema>;

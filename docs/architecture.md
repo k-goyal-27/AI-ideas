@@ -21,6 +21,7 @@ AI Frontend Performance Investigator turns performance reports from a React or N
 | `packages/shared-types` | Zod schemas and inferred types for every contract: metrics, findings, report, API | zod |
 | `packages/data-adapters` | Format detection, validation and normalization, plus redaction helpers. One adapter per format | shared-types |
 | `packages/analysis-engine` | Rule-based analyzers, transparent severity scoring, dedupe and prioritisation | shared-types |
+| `packages/source-scanner` | AST scanner (TypeScript compiler API) that turns a source bundle into facts. Node-only, injected into the source adapter | shared-types, typescript |
 | `packages/ai-engine` | Provider abstraction (OpenAI-compatible, Gemini), prompts, output schema and guardrails | shared-types, data-adapters (redaction only) |
 | `apps/api` | Fastify server: upload handling, limits, CORS, rate limiting and pipeline orchestration | all packages |
 | `apps/extension` | MV3 side panel UI (React and Tailwind) | shared-types, data-adapters (client-side detection), analysis-engine (thresholds for display) |
@@ -55,6 +56,25 @@ The extension imports `data-adapters` and `analysis-engine` so that the file-typ
    - disclaimers
 
    The report is parsed with `InvestigationReportSchema` before it is returned, and the extension validates it again on receipt.
+
+## Source-code analysis
+
+1. **Folder selection (extension).** `services/source-folder.ts` walks the folder the developer picks.
+   - Ignored directories (`node_modules`, `.next`, `dist`, `build`, `.git`, `public`, …) are never opened.
+   - Only paths accepted by `classifySourcePath` (in shared-types) are read.
+   - The files become one JSON *source bundle* (`<name>.afi-source.json`, up to 20 MB).
+2. **Server re-check.** `SourceBundleAdapter` re-applies the same path rules and size caps, then calls the injected `scanSource`.
+3. **Scanning.** `scanSource` parses each file with `ts.createSourceFile`: syntax only, no type-checking and no execution. It records:
+   - **Facts:** heavy imports, images, scripts, React patterns and `next.config` flags.
+   - **Framework per file:** taken from the nearest `package.json`, which handles monorepos.
+   - **Runtime per file:** route handlers, `pages/api`, `server-only/` and `"use server"` files count as server. Anything statically imported from a `"use client"` file counts as client.
+   - **Code-splitting:** files that are targets of `import()` are marked as lazily loaded.
+4. **Analysis.** `SourceCodeAnalyzer` turns facts into findings. When a Lighthouse report is present, it links them:
+   - **LCP element ↔ JSX element**, matched in this order: image file name with the build hash removed, then alt text, then a unique CSS class. Ambiguous matches are dropped.
+   - **Lighthouse image opportunities ↔ the components that render those files.**
+   - **Render-blocking and unused-JS URLs ↔ `<script>` tags with the same host and path.**
+
+   A linked finding is **confirmed**, and its severity follows the measured metric. Static-only findings are **potential** and capped at medium. Confirmed, code-linked findings get a 1.15× priority boost, so the root cause ranks just above the metric it explains.
 
 ## Key contracts
 

@@ -61,9 +61,14 @@ export function severityForOpportunity(savings: { bytes?: number; ms?: number })
 
 export const SEVERITY_WEIGHT: Record<Severity, number> = { critical: 100, high: 70, medium: 40, low: 15 };
 
-/** Rule-based priority: severity weight scaled by confidence; confirmed issues beat potential ones. */
-export function priorityScore(f: Pick<PerformanceFinding, "severity" | "confidence" | "status">): number {
-  return SEVERITY_WEIGHT[f.severity] * f.confidence * (f.status === "confirmed" ? 1 : 0.6);
+/**
+ * Rule-based priority: severity weight × confidence; potential issues are discounted (× 0.6), and
+ * confirmed findings that point at a specific source location get a small boost (× 1.15) because
+ * they are directly actionable (they rank just above the metric finding they explain).
+ */
+export function priorityScore(f: Pick<PerformanceFinding, "severity" | "confidence" | "status"> & { evidenceRefs?: PerformanceFinding["evidenceRefs"] }): number {
+  const linkedToCode = f.status === "confirmed" && (f.evidenceRefs ?? []).some((r) => r.source === "source-code");
+  return SEVERITY_WEIGHT[f.severity] * f.confidence * (f.status === "confirmed" ? 1 : 0.6) * (linkedToCode ? 1.15 : 1);
 }
 
 export function compareFindings(a: PerformanceFinding, b: PerformanceFinding): number {

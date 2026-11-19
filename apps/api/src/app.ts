@@ -4,6 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { LLMProvider } from "@afi/ai-engine";
 import { createDefaultAnalysisEngine } from "@afi/analysis-engine";
 import { createDefaultAdapterRegistry } from "@afi/data-adapters";
+import { scanSource } from "@afi/source-scanner";
 import Fastify, { type FastifyInstance } from "fastify";
 import { providerFromEnv } from "./ai/provider-factory.js";
 import type { AppConfig } from "./config/env.js";
@@ -29,7 +30,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
             // Never log credentials or cookies.
             redact: ["req.headers.authorization", "req.headers.cookie", "req.headers[\"x-goog-api-key\"]"],
           },
-    bodyLimit: limits.maxZipFileBytes + 1024 * 1024,
+    bodyLimit: limits.maxSourceBundleBytes + 1024 * 1024,
   });
 
   registerErrorHandler(app);
@@ -48,7 +49,7 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
   await app.register(multipart, {
     limits: {
       files: limits.maxFiles,
-      fileSize: Math.max(limits.maxJsonFileBytes, limits.maxZipFileBytes),
+      fileSize: Math.max(limits.maxJsonFileBytes, limits.maxZipFileBytes, limits.maxSourceBundleBytes),
       fields: 10,
       fieldSize: 1024,
       parts: limits.maxFiles + 10,
@@ -56,7 +57,11 @@ export async function buildApp(config: AppConfig, options: BuildAppOptions = {})
   });
 
   const provider = options.provider !== undefined ? options.provider : providerFromEnv(env);
-  const service = new InvestigationService(createDefaultAdapterRegistry(), createDefaultAnalysisEngine(), provider);
+  const service = new InvestigationService(
+    createDefaultAdapterRegistry({ sourceScanner: scanSource }),
+    createDefaultAnalysisEngine(),
+    provider,
+  );
 
   await app.register(healthRoutes(config, provider));
   await app.register(analyzeRoutes(service, config));

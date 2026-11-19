@@ -13,6 +13,7 @@ export const HealthResponseSchema = z.object({
     maxFiles: z.number().int(),
     maxJsonFileBytes: z.number().int(),
     maxZipFileBytes: z.number().int(),
+    maxSourceBundleBytes: z.number().int(),
   }),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;

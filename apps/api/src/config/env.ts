@@ -17,6 +17,7 @@ const EnvSchema = z.object({
   MAX_FILES: z.coerce.number().int().positive().default(10),
   MAX_JSON_FILE_MB: z.coerce.number().positive().default(5),
   MAX_ZIP_FILE_MB: z.coerce.number().positive().default(20),
+  MAX_SOURCE_BUNDLE_MB: z.coerce.number().positive().default(20),
 
   AI_PROVIDER: z.enum(["none", "openai-compatible", "gemini"]).default("none"),
   AI_BASE_URL: z.string().url().default("http://localhost:11434/v1"),
@@ -31,7 +32,7 @@ export type Env = z.infer<typeof EnvSchema>;
 
 export interface AppConfig {
   env: Env;
-  limits: { maxFiles: number; maxJsonFileBytes: number; maxZipFileBytes: number };
+  limits: { maxFiles: number; maxJsonFileBytes: number; maxZipFileBytes: number; maxSourceBundleBytes: number };
 }
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
@@ -51,6 +52,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       maxFiles: env.MAX_FILES,
       maxJsonFileBytes: Math.round(env.MAX_JSON_FILE_MB * mb),
       maxZipFileBytes: Math.round(env.MAX_ZIP_FILE_MB * mb),
+      maxSourceBundleBytes: Math.round(env.MAX_SOURCE_BUNDLE_MB * mb),
     },
   };
 }

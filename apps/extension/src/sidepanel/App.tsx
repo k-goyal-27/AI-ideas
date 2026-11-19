@@ -5,6 +5,7 @@ import { ResultsDashboard } from "../features/results/ResultsDashboard";
 import { ConsentToggle } from "../features/upload/ConsentToggle";
 import { FileList } from "../features/upload/FileList";
 import { UploadZone } from "../features/upload/UploadZone";
+import { SourceFolderPicker } from "../features/upload/SourceFolderPicker";
 import { useInvestigation } from "../hooks/useInvestigation";
 
 export function App() {
@@ -26,6 +27,12 @@ export function App() {
           </>
         ) : (
           <>
+            <SourceFolderPicker
+              onPick={state.pickSourceFolder}
+              onFileList={(f) => void state.addSourceFileList(f)}
+              reading={state.readingFolder}
+              disabled={busy}
+            />
             <UploadZone onFiles={(f) => void state.addFiles(f)} disabled={busy} />
             {state.notice && <p className="text-[12px] text-sev-medium">{state.notice}</p>}
             <FileList files={state.files} onRemove={state.removeFile} disabled={busy} />
@@ -49,9 +56,10 @@ export function App() {
 
             {state.files.length === 0 && phase === "idle" && (
               <section className="space-y-1.5 text-[12px] text-muted">
-                <p className="font-medium text-text">How to get a Lighthouse report</p>
-                <p>Chrome DevTools → Lighthouse → Analyze page load → ⋮ → <em>Save as JSON</em>, or run <code className="font-mono">npx lighthouse &lt;url&gt; --output=json --output-path=report.json</code>.</p>
-                <p>Files are processed in memory on your API server and are never stored.</p>
+                <p className="font-medium text-text">Best results: source folder + a Lighthouse report of the same app</p>
+                <p>Lighthouse measures <em>what</em> is slow; the source analysis finds <em>which file and line</em> causes it.</p>
+                <p>Lighthouse report: open the page in Chrome → DevTools → Lighthouse → Analyze page load → ⋮ → <em>Save as JSON</em>. Works for localhost and deployed URLs.</p>
+                <p>Everything is processed in memory on your API server and never stored.</p>
               </section>
             )}
           </>

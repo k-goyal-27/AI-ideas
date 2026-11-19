@@ -1,0 +1,121 @@
+# Demo Guide: Performance Investigator
+
+A 10–12 minute live demo for the team, run on a real company React/Next.js project.
+
+---
+
+## The one-line pitch
+
+> **Lighthouse tells you *that* your page is slow. This tells you *which file and line* makes it slow, and how to fix it in React/Next.js.**
+
+## The problem (say this first, about 1 minute)
+
+- Every team can run Lighthouse. Few developers can turn "LCP 5.2 s, TBT 1.3 s, reduce unused JavaScript" into a code change.
+- Lighthouse only sees the browser. It has never seen your components, your imports, your `next.config` or your `useEffect`s.
+- So performance work today is a senior engineer reading reports, guessing at causes, and grepping the codebase. It's slow, and it doesn't scale across projects.
+
+## What it does differently
+
+| Question | Lighthouse | This tool |
+|---|---|---|
+| Why is LCP slow? | "LCP 5.2 s, LCP element `img.hero-image`" | "`components/Hero.tsx:7` renders that image with `loading="lazy"`. Remove it and add `priority`." |
+| Which third-party scripts hurt? | A list of URLs | "This URL is loaded synchronously at `app/layout.tsx:8`. Use `next/script` with `lazyOnload`." |
+| Which images waste bytes? | A list of URLs | The component and line that renders each one, plus "image optimization is disabled in `next.config`" |
+| What's in our bundle that shouldn't be? | "412 KiB unused JS" in hashed chunk names | "`moment` imported in `ProductGrid.tsx:3`, `recharts` loaded eagerly in `SalesChart.tsx:2`; already-lazy files are excluded" |
+| React render problems? | Nothing | `useEffect` that sets state on every render, context values recreated each render, index keys on dynamic lists, whole routes marked `"use client"` |
+| What first? | A flat audit list | One ranked plan. Code-linked root causes rank above the metric they explain |
+| Can I trust it? | — | Every finding shows its evidence, the exact rule behind its severity, and whether it is **confirmed** (measured) or **potential** (static only) |
+
+---
+
+## Before the demo (tonight)
+
+1. **Get a Gemini key** (optional, free): <https://aistudio.google.com/apikey>. Create `.env` in the repo root:
+   ```
+   AI_PROVIDER=gemini
+   GEMINI_API_KEY=your-key
+   GEMINI_MODEL=gemini-2.5-flash
+   ```
+   > Gemini's free tier may use prompts to improve Google's models. With AI on, the findings sent to Gemini include **file paths, line numbers and one-line code snippets** (never whole files). Check that this is acceptable for the project you demo. If not, leave AI off: the core value doesn't depend on it.
+2. **Start everything:**
+   ```bash
+   pnpm install && pnpm build:extension
+   pnpm dev:api
+   ```
+   Then load `apps/extension/dist` as an unpacked extension (`chrome://extensions` → Developer mode → Load unpacked).
+3. **Prepare the company project:**
+   - Run it in production mode: `npm run build && npm start`. Dev mode makes the numbers meaningless.
+   - Pick the page that matters most, such as the home page or a product page.
+   - Open it in Chrome → DevTools → **Lighthouse** → Mobile, Performance → **Analyze page load** → ⋮ → **Save as JSON**.
+   - A deployed staging URL works just as well. The source folder must be the same version of the code.
+4. **Do a full dry run.** Pick the project folder, add the Lighthouse JSON and click Analyze. **Read every finding before the call.** Note one or two you have checked in the code, so you can open them live.
+5. **Backup if Chrome misbehaves:**
+   ```bash
+   pnpm analyze /path/to/company-project /path/to/lighthouse.json        # rules only
+   pnpm analyze /path/to/company-project /path/to/lighthouse.json --ai   # with Gemini
+   ```
+
+---
+
+## Demo script
+
+| Time | What to do | What to say |
+|---|---|---|
+| 0:00 | Show the Lighthouse report of the company page | "This is what we have today: numbers and generic advice. Which file do I change?" |
+| 1:30 | Open the side panel and click **Select project folder** | "It reads only source files. node_modules, build output, .env and keys are skipped before anything is read. Nothing is executed or stored." Point at the "N source files · skipped X folders" line. |
+| 2:30 | Drop the Lighthouse JSON and click **Analyze** | "The rules engine runs first and is deterministic. AI only explains." |
+| 3:00 | **Overview** tab | Score, framework detected from package.json, counts by severity. |
+| 4:00 | **Issues** tab: open the top code-linked finding (blue file chip) | "Lighthouse said the LCP element is this image. The tool found the JSX line that renders it." Open the file in your editor at that line. |
+| 6:00 | Open a **potential** finding (e.g. a heavy library or a `useEffect` issue) | "Static findings are labelled *potential* and capped at medium. It never claims more than the evidence shows." Expand "Why this severity". |
+| 7:30 | **Plan** tab | "One ordered plan: what to fix first and why." |
+| 8:30 | *(If AI is on)* open the AI explanation inside a finding | "AI answers are validated: unknown findings, invented numbers or 'confirmed' claims about unverified issues are rejected and retried." |
+| 9:30 | Wrap up | The rollout plan below. |
+
+**Tip:** if the company project has *few* findings, that's a good story too. Show that the tool doesn't invent problems, then show the fixture project (`fixtures/source/sample-next-shop` with `fixtures/lighthouse/simulated-lighthouse-12-mobile.json`, clearly labelled simulated) to demonstrate what it catches.
+
+---
+
+## Questions to expect
+
+**"Isn't this just Lighthouse?"**
+No. Lighthouse is one *input*. The value is linking its measurements to our source code (file and line), plus React/Next.js-specific static analysis that Lighthouse cannot do because it never sees the code.
+
+**"Is our code safe?"**
+- Code is read only from a folder the developer picks, and filtered by an allow-list (`.js/.ts/.jsx/.tsx`, `package.json`, `next.config`).
+- It's parsed on our own API server with the TypeScript compiler, never executed, and never written to disk.
+- AI is opt-in per analysis. With a local model (Ollama), nothing leaves the machine.
+
+**"How accurate is it?"**
+Every finding carries its evidence and the exact rule behind its severity. Static-only findings are marked *potential*. It was tuned against open-source Next.js codebases (Vercel Commerce, bulletproof-react, Documenso) to remove false positives:
+- monorepos are analyzed per framework
+- server-only code is excluded
+- already-lazy components are not flagged
+- static skeleton lists are not flagged
+
+**"What does AI cost?"**
+- Nothing on the Gemini free tier or with a local Ollama model.
+- AI is optional; all findings come from the rules engine.
+
+**"Does it work on our other projects?"**
+Any React or Next.js project (App or Pages Router; Vite and CRA apps too). No setup inside the project.
+
+---
+
+## Rollout proposal (closing slide)
+
+1. **Now:** developers run it on their own project before a release (extension or `pnpm analyze`).
+2. **Next (2–3 weeks):**
+   - a CI check on every pull request that comments new findings (`pnpm analyze` in GitHub Actions)
+   - bundle-stats analysis (exact KB per dependency)
+   - HAR analysis (duplicate and slow API calls)
+3. **Later:**
+   - React Profiler import to *confirm* render issues
+   - track scores per project over time
+   - an "Analyze current tab" button
+
+## Honest limitations (say them before someone else does)
+
+- Static findings are *potential* until runtime data confirms them.
+- Lighthouse is a lab test, so field (real-user) data can differ.
+- The heavy-library list is curated, so a library not on the list won't be flagged. Bundle-stats support (planned) will measure real sizes.
+- Lighthouse ↔ code matching works best when both come from the same build. LCP matching uses the image file name, alt text or a unique CSS class.

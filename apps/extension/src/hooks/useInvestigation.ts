@@ -3,11 +3,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { analyze, ApiClientError, fetchHealth } from "../services/api-client";
 import { type DetectionResult, detectFile } from "../services/file-detection";
 import { DEFAULT_PREFERENCES, loadPreferences, type Preferences, savePreferences } from "../services/preferences";
+import {
+  bundleFromFileList,
+  pickFolderWithFileSystemAccess,
+  type SourceFolderResult,
+  type SourceFolderSummary,
+  supportsDirectoryPicker,
+} from "../services/source-folder";
 
 export interface SelectedFile {
   key: string;
   file: File;
   detection?: DetectionResult;
+  /** Present for a project folder packaged by the extension. */
+  sourceSummary?: SourceFolderSummary;
 }
 
 export type Phase = "idle" | "uploading" | "analyzing" | "done" | "error";
@@ -17,7 +26,7 @@ export type HealthState =
   | { status: "ok"; health: HealthResponse }
   | { status: "unreachable"; message: string };
 
-const FALLBACK_LIMITS = { maxFiles: 10, maxJsonFileBytes: 5 * 1048576, maxZipFileBytes: 20 * 1048576 };
+const FALLBACK_LIMITS = { maxFiles: 10, maxJsonFileBytes: 5 * 1048576, maxZipFileBytes: 20 * 1048576, maxSourceBundleBytes: 20 * 1048576 };
 
 export function useInvestigation() {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES);
@@ -28,6 +37,7 @@ export function useInvestigation() {
   const [report, setReport] = useState<InvestigationReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [readingFolder, setReadingFolder] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const limits = health.status === "ok" ? health.health.limits : FALLBACK_LIMITS;
@@ -84,6 +94,50 @@ export function useInvestigation() {
       setFiles((prev) => prev.map((f) => (detected.has(f.key) ? { ...f, detection: detected.get(f.key) } : f)));
     },
     [files, limits],
+  );
+
+  /** Replaces any previously selected project folder with the new one. */
+  const setSourceFolder = useCallback((result: SourceFolderResult | null) => {
+    if (!result) return;
+    if (result.summary.fileCount === 0) {
+      setNotice("No source files found in that folder. Select the project root (the folder containing package.json).");
+      return;
+    }
+    const key = `source:${result.summary.rootName}:${Date.now()}`;
+    setFiles((prev) => [
+      { key, file: result.file, sourceSummary: result.summary, detection: { source: "source-code", supported: true } },
+      ...prev.filter((f) => !f.sourceSummary),
+    ]);
+    setNotice(result.summary.hasPackageJson ? null : "No package.json found: select the project root so the framework and dependencies are detected.");
+  }, []);
+
+  /** Uses the File System Access picker when available; returns false so the caller can fall back to <input webkitdirectory>. */
+  const pickSourceFolder = useCallback(async (): Promise<boolean> => {
+    if (!supportsDirectoryPicker()) return false;
+    setReadingFolder(true);
+    try {
+      setSourceFolder(await pickFolderWithFileSystemAccess());
+      return true;
+    } catch (err) {
+      // Some contexts block the picker (e.g. SecurityError); fall back to the input element.
+      if (err instanceof DOMException && (err.name === "SecurityError" || err.name === "NotAllowedError")) return false;
+      setNotice(`Could not read the folder: ${err instanceof Error ? err.message : String(err)}`);
+      return true;
+    } finally {
+      setReadingFolder(false);
+    }
+  }, [setSourceFolder]);
+
+  const addSourceFileList = useCallback(
+    async (list: File[]) => {
+      setReadingFolder(true);
+      try {
+        setSourceFolder(await bundleFromFileList(list));
+      } finally {
+        setReadingFolder(false);
+      }
+    },
+    [setSourceFolder],
   );
 
   const removeFile = useCallback((key: string) => {
@@ -152,6 +206,9 @@ export function useInvestigation() {
     limits,
     files,
     addFiles,
+    pickSourceFolder,
+    addSourceFileList,
+    readingFolder,
     removeFile,
     phase,
     uploadProgress,

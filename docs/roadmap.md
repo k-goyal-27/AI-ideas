@@ -20,6 +20,26 @@
   - Dashboard: Overview, Metrics, Issues and Plan; empty, loading and error states; New investigation
 - [x] Architecture doc, and a sample response (`docs/sample-investigation-response.json`, generated from the simulated fixture with AI off)
 
+## Done (source-code analysis)
+
+- [x] Project folder picker in the side panel:
+  - File System Access API, with a `webkitdirectory` fallback
+  - Ignored folders are never opened
+  - Allow-list rules are shared with the server, which re-checks every path
+- [x] `@afi/source-scanner`: AST analysis with the TypeScript compiler API
+  - **Facts collected:** heavy imports (curated list), `<img>`/`next/image` elements, `<script>`/`next/script`, `"use client"` routes, effects that set state with no dependency array, inline context values, index keys on dynamic lists, client-side fetching in effects, and `images.unoptimized` in `next.config`
+  - **Precision for monorepos:** each file gets the framework of its own workspace
+  - **Runtime classification:** server/client/unknown, with client status propagated through imports
+  - **Lazy detection:** files loaded through `import()` are recognised as code-split
+- [x] `SourceCodeAnalyzer`, which correlates source facts with Lighthouse:
+  - LCP element ↔ JSX line, matched by file name, alt text, then a unique class
+  - Lighthouse image items ↔ the components that render them
+  - Render-blocking and unused-JS URLs ↔ `<script>` tags
+  - Static-only findings stay "potential", capped at medium
+- [x] Checked against Vercel Commerce, bulletproof-react and Documenso to remove false positives
+- [x] `pnpm analyze` command-line runner
+- [x] Demo guide
+
 ## Not yet verified
 
 - [ ] A live LLM call. The provider HTTP contracts are unit-tested with a mocked `fetch`, but no real Ollama, Groq or Gemini model has been run against the prompt yet. Prompt quality with small local models needs testing.
@@ -36,7 +56,7 @@
 - [ ] **React Profiler**:
   - Parse DevTools export v5 (commit durations, per-fiber durations, change descriptions)
   - Fail gracefully on unknown versions
-- [ ] **Source ZIP**:
+- [ ] **Source ZIP upload** (the folder picker covers this use case; ZIP is still only detected):
   - A streaming unzip that rejects path traversal and enforces entry count and size caps
   - Ignore `node_modules`, `.next`, `dist`, `build`, `.git`, `.env*` and key/cert files
   - AST analysis with the TypeScript Compiler API, covering useEffect dependency patterns, expensive work during render, list keys, heavy imports and missed `dynamic()`/`lazy()` opportunities

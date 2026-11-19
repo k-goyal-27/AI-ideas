@@ -136,6 +136,9 @@ importers:
       '@afi/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
+      '@afi/source-scanner':
+        specifier: workspace:*
+        version: link:../../packages/source-scanner
       '@fastify/cors':
         specifier: 11.2.0
         version: 11.2.0
@@ -148,6 +151,9 @@ importers:
       fastify:
         specifier: 5.6.2
         version: 5.6.2
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
       zod:
         specifier: 4.3.6
         version: 4.3.6
@@ -231,6 +237,15 @@ importers:
       zod:
         specifier: 4.3.6
         version: 4.3.6
+
+  packages/source-scanner:
+    dependencies:
+      '@afi/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
 packages:
 

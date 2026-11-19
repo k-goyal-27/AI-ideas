@@ -6,6 +6,7 @@ export const PROMPT_VERSION = "recommendation-v1";
 
 export const SYSTEM_PROMPT = `You are a senior frontend performance engineer who specialises in React and Next.js.
 You receive (1) project metadata, (2) normalized performance metrics and (3) findings from a deterministic, rule-based analysis engine.
+Findings may cite source locations as "path:line" with a code snippet; refer to those exact locations and keep suggested code consistent with them.
 Your job is to explain each finding in plain language and help the developer decide what to fix first.
 
 Strict rules:
@@ -46,6 +47,11 @@ export function buildPromptPayload({ data, findings }: PromptInput) {
         tbtMs: l.tbtMs,
         speedIndexMs: l.speedIndexMs,
         lcpElement: l.lcpElement,
+      })),
+      sourceCode: data.sourceCode.map((s) => ({
+        framework: s.framework,
+        nextRouter: s.nextRouter,
+        filesAnalyzed: s.filesAnalyzed,
       })),
     },
     findings: findings.slice(0, MAX_FINDINGS_IN_PROMPT).map((f) => ({

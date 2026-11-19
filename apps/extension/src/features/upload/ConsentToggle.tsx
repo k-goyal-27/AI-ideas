@@ -22,7 +22,9 @@ export function ConsentToggle({ health, checked, onChange, disabled }: { health:
           {ai.isLocal ? (
             <span className="text-good">runs locally; nothing leaves your machine</span>
           ) : (
-            <span className="text-sev-medium">external service: redacted metrics and findings are sent; raw files are not</span>
+            <span className="text-sev-medium">
+              external service: findings are sent, including file paths, line numbers and short code snippets (one line each). Full files are never sent.
+            </span>
           )}
         </span>
       </span>

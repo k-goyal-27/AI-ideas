@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { UploadedFile } from "@afi/data-adapters";
-import { AnalyzeFieldsSchema } from "@afi/shared-types";
+import { AnalyzeFieldsSchema, SOURCE_BUNDLE_FILE_SUFFIX } from "@afi/shared-types";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { AppConfig } from "../config/env.js";
 import type { InvestigationService } from "../services/investigation.service.js";
@@ -34,7 +34,11 @@ export function createAnalyzeController(service: InvestigationService, config: A
         throw new AppError(415, "UNSUPPORTED_FILE_TYPE", `"${name}" is not a supported file type. Allowed: ${ALLOWED_EXTENSIONS.join(", ")}.`);
       }
       const buffer = await part.toBuffer();
-      const limit = lower.endsWith(".zip") ? config.limits.maxZipFileBytes : config.limits.maxJsonFileBytes;
+      const limit = lower.endsWith(SOURCE_BUNDLE_FILE_SUFFIX)
+        ? config.limits.maxSourceBundleBytes
+        : lower.endsWith(".zip")
+          ? config.limits.maxZipFileBytes
+          : config.limits.maxJsonFileBytes;
       if (buffer.byteLength > limit) {
         throw new AppError(413, "FILE_TOO_LARGE", `"${name}" is ${(buffer.byteLength / 1048576).toFixed(1)} MB; the limit for this type is ${(limit / 1048576).toFixed(0)} MB.`);
       }
