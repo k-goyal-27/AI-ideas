@@ -75,7 +75,7 @@ describe("POST /api/analyze", () => {
       model: "m",
       isLocal: true,
       generateJSON: async (req) => {
-        const ids = [...req.user.matchAll(/"id": "([^"]+)"/g)].map((m) => m[1]!);
+        const ids = [...req.user.matchAll(/"id": ?"([^"]+)"/g)].map((m) => m[1]!);
         return JSON.stringify({
           summary: "Several loading metrics are poor.",
           findings: ids.map((id) => ({ findingId: id, explanation: "e", whyItMatters: "w", userImpact: "u", recommendation: "r" })),

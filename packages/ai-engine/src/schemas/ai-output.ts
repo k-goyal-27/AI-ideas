@@ -29,7 +29,12 @@ export type AiFindingOutput = z.infer<typeof AiFindingOutputSchema>;
 export const AiOutputSchema = z.object({
   summary: z.string().min(1).max(2000),
   findings: z.array(AiFindingOutputSchema),
-  priorityOrder: z.array(z.object({ findingId: z.string(), rationale: z.string().min(1).max(800) })),
+  // Optional: some models omit it. Without it the plan falls back to the engine's rule order,
+  // so a missing order must not discard otherwise valid explanations.
+  priorityOrder: z
+    .array(z.object({ findingId: z.string(), rationale: z.string().min(1).max(800) }))
+    .nullish()
+    .transform((v) => v ?? []),
 });
 export type AiOutput = z.infer<typeof AiOutputSchema>;
 

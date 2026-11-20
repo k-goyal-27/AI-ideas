@@ -20,6 +20,7 @@ Strict rules:
 ${AI_OUTPUT_SHAPE}`;
 
 const MAX_FINDINGS_IN_PROMPT = 25;
+const MAX_EVIDENCE_PER_FINDING = 4;
 
 export interface PromptInput {
   data: NormalizedPerformanceData;
@@ -63,7 +64,12 @@ export function buildPromptPayload({ data, findings }: PromptInput) {
       status: f.status,
       confidence: f.confidence,
       description: f.description,
-      evidence: f.evidence,
+      // Large real projects can produce findings with 100+ locations. A few examples are enough
+      // for an explanation, and keep the request within free-tier token limits.
+      evidence:
+        f.evidence.length > MAX_EVIDENCE_PER_FINDING
+          ? [...f.evidence.slice(0, MAX_EVIDENCE_PER_FINDING), `…and ${f.evidence.length - MAX_EVIDENCE_PER_FINDING} more similar locations`]
+          : f.evidence,
       sourceReference: f.sourceReference,
       engineRecommendation: f.recommendation,
     })),
@@ -72,7 +78,8 @@ export function buildPromptPayload({ data, findings }: PromptInput) {
 
 export function buildUserPrompt(input: PromptInput, feedback?: string[]): string {
   const payload = sanitizeForPrompt(buildPromptPayload(input));
-  const json = JSON.stringify(payload, null, 2).replaceAll("</untrusted_data>", "<\\/untrusted_data>");
+  // Compact JSON: same data, far fewer tokens, so it fits free-tier per-minute token limits (e.g. Groq's 8K TPM).
+  const json = JSON.stringify(payload).replaceAll("</untrusted_data>", "<\\/untrusted_data>");
   const parts = [
     "Analyze the following performance investigation data and respond with the JSON object described in your instructions.",
     `<untrusted_data>\n${json}\n</untrusted_data>`,
