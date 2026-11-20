@@ -86,3 +86,56 @@ describe("LighthouseAdapter.parse", () => {
     expect(out.project?.framework).toBe("unknown");
   });
 });
+
+describe("Lighthouse 13 insight audits", () => {
+  // Shape copied from a real Lighthouse 13.5 report (values shortened).
+  const lh13 = (scriptUrl: string) => ({
+    lighthouseVersion: "13.5.0",
+    finalDisplayedUrl: "http://localhost:3000/",
+    configSettings: { formFactor: "mobile" },
+    categories: { performance: { score: 0.4 } },
+    audits: {
+      "largest-contentful-paint": { numericValue: 5000, scoreDisplayMode: "numeric" },
+      "lcp-discovery-insight": {
+        details: {
+          type: "list",
+          items: [
+            { type: "checklist", items: { eagerlyLoaded: { label: "LCP resources should not use loading=lazy", value: false } } },
+            { type: "node", selector: "div.hero > img.banner", nodeLabel: "Summer sale", snippet: '<img alt="Summer sale" src="/_next/image?url=%2Fhero.png">' },
+          ],
+        },
+      },
+      "render-blocking-insight": {
+        metricSavings: { FCP: 900, LCP: 0 },
+        details: { type: "table", items: [{ url: "http://localhost:3000/_next/static/css/app/layout.css", totalBytes: 5930, wastedMs: 157 }] },
+      },
+      "image-delivery-insight": {
+        metricSavings: { LCP: 150 },
+        details: {
+          type: "table",
+          items: Array.from({ length: 20 }, (_, i) => ({ url: `https://cdn.example.com/img-${i}.webp`, totalBytes: 100_000, wastedBytes: 50_000 })),
+        },
+      },
+      "bootup-time": { details: { type: "table", items: [{ url: scriptUrl, scripting: 3000 }] } },
+    },
+  });
+
+  it("reads the LCP element, render-blocking and image insights", async () => {
+    const out = await adapter.parse(jsonFile("lh13.json", lh13("http://localhost:3000/_next/static/chunks/main-abc123.js")));
+    const lh = out.lighthouse![0]!;
+    expect(lh.lcpElement?.nodeLabel).toBe("Summer sale");
+    expect(lh.renderBlockingResources?.auditId).toBe("render-blocking-insight");
+    expect(lh.renderBlockingResources?.estimatedSavingsMs).toBe(900); // max of FCP/LCP savings
+    const images = lh.imageOpportunities.find((o) => o.auditId === "image-delivery-insight");
+    expect(images?.items).toHaveLength(15); // evidence capped
+    expect(images?.estimatedSavingsBytes).toBe(20 * 50_000); // savings summed over every item
+    expect(lh.developmentBuild).toBeUndefined();
+  });
+
+  it("flags reports recorded against a development build", async () => {
+    const file = jsonFile("dev.json", lh13("webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/scheduler/cjs/scheduler.development.js"));
+    expect(adapter.validate(file).warnings.join()).toMatch(/development build/);
+    const out = await adapter.parse(file);
+    expect(out.lighthouse![0]!.developmentBuild).toBe(true);
+  });
+});

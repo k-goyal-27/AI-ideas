@@ -51,6 +51,8 @@ export const LighthouseMetricsSchema = z.object({
   unusedJavaScript: OpportunitySchema.optional(),
   renderBlockingResources: OpportunitySchema.optional(),
   imageOpportunities: z.array(OpportunitySchema),
+  /** True when the run was recorded against a development build (metrics not representative). */
+  developmentBuild: z.boolean().optional(),
 });
 export type LighthouseMetrics = z.infer<typeof LighthouseMetricsSchema>;
 

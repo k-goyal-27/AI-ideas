@@ -1,10 +1,14 @@
 import type { PerformanceFinding } from "@afi/shared-types";
 import { useState } from "react";
 import { Card, Chip, CodeBlock, SeverityBadge } from "../../components/ui";
+import { codeLocations } from "./code-locations";
+
+const PREVIEW_LOCATIONS = 3;
 
 export function FindingCard({ finding, defaultOpen = false }: { finding: PerformanceFinding; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const { ai } = finding;
+  const locations = codeLocations(finding);
 
   return (
     <Card className="overflow-hidden">
@@ -13,11 +17,6 @@ export function FindingCard({ finding, defaultOpen = false }: { finding: Perform
         <span className="min-w-0 flex-1">
           <span className="block font-medium leading-snug">{finding.title}</span>
           <span className="mt-1 flex flex-wrap gap-1">
-            {finding.analyzerId === "source-code" && finding.sourceReference && (
-              <Chip tone="accent" title="Location in your source code">
-                <span className="max-w-[220px] truncate font-mono">{finding.sourceReference}</span>
-              </Chip>
-            )}
             <Chip>{finding.category}</Chip>
             <Chip tone={finding.status === "confirmed" ? "accent" : "warn"} title={finding.status === "potential" ? "Possible optimization opportunity; not verified with runtime evidence" : "Supported by measured evidence"}>
               {finding.status}
@@ -25,6 +24,18 @@ export function FindingCard({ finding, defaultOpen = false }: { finding: Perform
             <Chip title="How strongly the evidence supports this finding">confidence {Math.round(finding.confidence * 100)}%</Chip>
             {ai && <Chip tone="accent">AI explained</Chip>}
           </span>
+          {locations.length > 0 && !open && (
+            <span className="mt-1.5 block space-y-0.5" data-testid="code-locations">
+              {locations.slice(0, PREVIEW_LOCATIONS).map((l) => (
+                <span key={l.location} className="block truncate font-mono text-[11.5px] text-accent" title={l.snippet ? `${l.location}  ${l.snippet}` : l.location}>
+                  📄 {l.location}
+                </span>
+              ))}
+              {locations.length > PREVIEW_LOCATIONS && (
+                <span className="block text-[11px] text-muted">+ {locations.length - PREVIEW_LOCATIONS} more (open to see all)</span>
+              )}
+            </span>
+          )}
         </span>
         <span className="text-muted">{open ? "▾" : "▸"}</span>
       </button>
@@ -32,6 +43,19 @@ export function FindingCard({ finding, defaultOpen = false }: { finding: Perform
       {open && (
         <div className="space-y-3 border-t border-line px-3 py-3 text-[12.5px] leading-relaxed">
           <p>{finding.description}</p>
+
+          {locations.length > 0 && (
+            <Field label={`Where in your code (${locations.length})`}>
+              <ul className="space-y-1">
+                {locations.map((l) => (
+                  <li key={l.location} className="rounded bg-panel-2 px-2 py-1 font-mono text-[11.5px] break-all">
+                    <span className="text-accent">{l.location}</span>
+                    {l.snippet && <span className="block text-muted">{l.snippet}</span>}
+                  </li>
+                ))}
+              </ul>
+            </Field>
+          )}
 
           <Field label="Evidence">
             <ul className="list-disc space-y-0.5 pl-4 font-mono text-[11.5px] break-all">

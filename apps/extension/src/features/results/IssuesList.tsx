@@ -1,6 +1,7 @@
 import { SEVERITY_ORDER, type PerformanceFinding, type Severity } from "@afi/shared-types";
 import { useState } from "react";
 import { EmptyState } from "../../components/ui";
+import { isCodeFinding } from "./code-locations";
 import { FindingCard } from "./FindingCard";
 
 export function IssuesList({ findings, focusId }: { findings: PerformanceFinding[]; focusId?: string | null }) {
@@ -29,11 +30,35 @@ export function IssuesList({ findings, focusId }: { findings: PerformanceFinding
           );
         })}
       </div>
-      {visible.map((f) => (
+      <Group
+        title="Found in your code"
+        hint="Linked to files and lines in the project folder you selected."
+        findings={visible.filter(isCodeFinding)}
+        focusId={focusId}
+      />
+      <Group
+        title="Measured by Lighthouse"
+        hint="Page-level numbers and opportunities from the Lighthouse report."
+        findings={visible.filter((f) => !isCodeFinding(f))}
+        focusId={focusId}
+      />
+    </div>
+  );
+}
+
+function Group({ title, hint, findings, focusId }: { title: string; hint: string; findings: PerformanceFinding[]; focusId?: string | null }) {
+  if (findings.length === 0) return null;
+  return (
+    <section className="space-y-2 pt-2">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{title} · {findings.length}</p>
+        <p className="text-[11.5px] text-muted">{hint}</p>
+      </div>
+      {findings.map((f) => (
         <div key={f.id} id={`finding-${f.id}`}>
           <FindingCard finding={f} defaultOpen={f.id === focusId} />
         </div>
       ))}
-    </div>
+    </section>
   );
 }

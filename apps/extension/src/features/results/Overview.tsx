@@ -9,8 +9,19 @@ export function Overview({ report }: { report: InvestigationReport }) {
   const scores = data.lighthouse.filter((l) => l.performanceScore !== undefined);
   const total = analysis.findings.length;
 
+  const devBuild = data.lighthouse.some((l) => l.developmentBuild);
+
   return (
     <div className="space-y-4">
+      {devBuild && (
+        <div role="alert" data-testid="dev-build-warning" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-[12px] text-amber-200">
+          <p className="font-semibold">⚠ This Lighthouse report is from a development build</p>
+          <p className="mt-1">
+            Dev servers (<code>npm run dev</code>) ship unminified code with debugging tools, so these numbers are much worse
+            than what users get. Run <code>npm run build &amp;&amp; npm start</code>, record Lighthouse again, and analyze that report.
+          </p>
+        </div>
+      )}
       <Card className="p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">

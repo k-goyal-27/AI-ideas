@@ -54,6 +54,9 @@ export class LighthouseAdapter implements PerformanceDataAdapter {
     if (Number.isFinite(major) && major < 10) {
       result.warnings.push(`Lighthouse ${report.lighthouseVersion} is older than v10; some audits may be missing or named differently.`);
     }
+    if (isDevelopmentBuild(report)) {
+      result.warnings.push(DEV_BUILD_WARNING);
+    }
     for (const auditId of Object.values(METRIC_AUDITS)) {
       if (numericValue(report.audits[auditId]) === undefined) {
         result.warnings.push(`Metric audit "${auditId}" is missing or has no value; it will be reported as unavailable.`);
@@ -82,13 +85,20 @@ export class LighthouseAdapter implements PerformanceDataAdapter {
       fcpMs: numericValue(audits[METRIC_AUDITS.fcpMs]),
       tbtMs: numericValue(audits[METRIC_AUDITS.tbtMs]),
       speedIndexMs: numericValue(audits[METRIC_AUDITS.speedIndexMs]),
-      lcpElement: extractLcpElement(audits["largest-contentful-paint-element"]),
+      // Lighthouse 13 replaced several audits with "insights"; read the classic audit first, then the insight.
+      lcpElement:
+        extractLcpElement(audits["largest-contentful-paint-element"]) ??
+        extractLcpNodeFromInsight(audits["lcp-breakdown-insight"]) ??
+        extractLcpNodeFromInsight(audits["lcp-discovery-insight"]),
       unusedJavaScript: extractOpportunity("unused-javascript", audits["unused-javascript"]),
-      renderBlockingResources: extractOpportunity("render-blocking-resources", audits["render-blocking-resources"]),
+      renderBlockingResources:
+        extractOpportunity("render-blocking-resources", audits["render-blocking-resources"]) ??
+        extractOpportunity("render-blocking-insight", audits["render-blocking-insight"]),
       imageOpportunities: IMAGE_OPPORTUNITY_AUDITS.flatMap((id) => {
         const opp = extractOpportunity(id, audits[id]);
         return opp ? [opp] : [];
       }),
+      developmentBuild: isDevelopmentBuild(report) || undefined,
     };
 
     const framework = detectFramework(report);
@@ -135,12 +145,16 @@ function extractOpportunity(auditId: string, audit: LhAudit | undefined): Opport
 
   // Lighthouse 12+ stores savings in metricSavings; older versions use details.overallSavings*.
   const metricSavings = isRecord(audit.metricSavings) ? audit.metricSavings : {};
-  const savingsMs = num(details.overallSavingsMs) ?? num(metricSavings.LCP) ?? num(metricSavings.FCP);
+  const lcpSavings = num(metricSavings.LCP);
+  const fcpSavings = num(metricSavings.FCP);
+  const savingsMs =
+    num(details.overallSavingsMs) ??
+    (lcpSavings !== undefined || fcpSavings !== undefined ? Math.max(lcpSavings ?? 0, fcpSavings ?? 0) : undefined);
+  // Sum over every item Lighthouse reported, not only the ones kept as evidence.
+  const allWasted = rawItems.filter(isRecord).map((item) => num(item.wastedBytes));
   const savingsBytes =
     num(details.overallSavingsBytes) ??
-    (items.some((i) => i.wastedBytes !== undefined)
-      ? items.reduce((sum, i) => sum + (i.wastedBytes ?? 0), 0)
-      : undefined);
+    (allWasted.some((b) => b !== undefined) ? allWasted.reduce<number>((sum, b) => sum + (b ?? 0), 0) : undefined);
 
   return {
     auditId,
@@ -148,6 +162,60 @@ function extractOpportunity(auditId: string, audit: LhAudit | undefined): Opport
     estimatedSavingsBytes: savingsBytes,
     estimatedSavingsMs: savingsMs,
     items,
+  };
+}
+
+export const DEV_BUILD_WARNING =
+  "This report was recorded against a development build (e.g. `next dev`). Development bundles are unminified and include debugging code, so the metrics are not representative. Run a production build (`npm run build && npm start`) and record Lighthouse again.";
+
+/** URLs that only appear in development bundles (React dev builds, webpack dev runtime, Next dev chunks, Vite dev client). */
+const DEV_BUILD_URL = /\.development\.js|webpack-internal:\/\/|\/_next\/static\/chunks\/main-app\.js\?v=|react-refresh|\/@vite\/client|\/@react-refresh/;
+
+export function isDevelopmentBuild(report: LighthouseReport): boolean {
+  for (const id of ["bootup-time", "unused-javascript", "script-treemap-data", "network-requests"]) {
+    const details = report.audits[id]?.details;
+    if (!isRecord(details)) continue;
+    const rows = [...(Array.isArray(details.items) ? details.items : []), ...(Array.isArray(details.nodes) ? details.nodes : [])];
+    for (const row of rows) {
+      if (!isRecord(row)) continue;
+      const u = typeof row.url === "string" ? row.url : typeof row.name === "string" ? row.name : "";
+      if (DEV_BUILD_URL.test(u)) return true;
+    }
+  }
+  return false;
+}
+
+/** Lighthouse 13 insights carry the LCP element as a `{type: "node"}` entry somewhere in details. */
+function extractLcpNodeFromInsight(audit: LhAudit | undefined): LighthouseMetrics["lcpElement"] {
+  if (!audit) return undefined;
+  const node = findNode(audit.details, 0);
+  return node ? toLcpElement(node) : undefined;
+}
+
+function findNode(value: unknown, depth: number): Record<string, unknown> | undefined {
+  if (depth > 5) return undefined;
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const found = findNode(v, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!isRecord(value)) return undefined;
+  if (value.type === "node" && (typeof value.selector === "string" || typeof value.snippet === "string")) return value;
+  for (const key of ["items", "node", "value"]) {
+    const found = findNode(value[key], depth + 1);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function toLcpElement(node: Record<string, unknown>): LighthouseMetrics["lcpElement"] {
+  const str = (v: unknown, max: number) => (typeof v === "string" ? sanitizeReportText(v, max) : undefined);
+  return {
+    selector: str(node.selector, 200),
+    nodeLabel: str(node.nodeLabel, 120),
+    snippet: str(node.snippet, 300),
   };
 }
 
@@ -159,12 +227,7 @@ function extractLcpElement(audit: LhAudit | undefined): LighthouseMetrics["lcpEl
   let node: unknown = first.node;
   if (!node && Array.isArray(first.items) && isRecord(first.items[0])) node = first.items[0].node;
   if (!isRecord(node)) return undefined;
-  const str = (v: unknown, max: number) => (typeof v === "string" ? sanitizeReportText(v, max) : undefined);
-  return {
-    selector: str(node.selector, 200),
-    nodeLabel: str(node.nodeLabel, 120),
-    snippet: str(node.snippet, 300),
-  };
+  return toLcpElement(node);
 }
 
 function detectFramework(report: LighthouseReport): { framework: Framework; evidence?: string } {

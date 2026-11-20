@@ -46,4 +46,6 @@ export const IMAGE_OPPORTUNITY_AUDITS = [
   "modern-image-formats",
   "offscreen-images",
   "uses-responsive-images",
+  // Lighthouse 13 merges the four audits above into one insight.
+  "image-delivery-insight",
 ] as const;

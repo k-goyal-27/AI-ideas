@@ -75,8 +75,16 @@ test("links Lighthouse problems to exact source locations from a project folder"
   await page.getByTestId("file-input").setInputFiles(FIXTURE);
   await page.getByRole("button", { name: /Analyze 2 file/ }).click();
 
+  // Code-linked findings open first, with file:line visible without expanding anything
+  await expect(page.getByRole("tab", { name: /In your code/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("code-findings").getByText("📄 components/Hero.tsx:7").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/source-code-tab.png", fullPage: true });
+
+  await page.getByRole("tab", { name: "Overview" }).click();
   await expect(page.getByText(/findings from 3 analyzer/)).toBeVisible();
   await page.getByRole("tab", { name: /Issues/ }).click();
+  await expect(page.getByText(/Found in your code ·/)).toBeVisible();
+  await expect(page.getByText(/Measured by Lighthouse ·/)).toBeVisible();
   const rootCause = page.getByRole("button", { name: /Slow LCP caused by a lazy-loaded hero image in components\/Hero.tsx:7/ });
   await expect(rootCause).toBeVisible();
   await rootCause.click();

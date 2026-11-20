@@ -64,7 +64,7 @@ export class InvestigationService {
       analysis: { ...analysis, findings },
       ai,
       optimizationPlan: buildPlan(findings, aiPriority),
-      disclaimers: buildDisclaimers(data.files, findings, ai),
+      disclaimers: buildDisclaimers(data.files, findings, ai, data.lighthouse.some((l) => l.developmentBuild === true)),
     };
     // The response contract is enforced on the way out as well as on the way in.
     return InvestigationReportSchema.parse(report);
@@ -104,8 +104,12 @@ function buildDisclaimers(
   files: InvestigationReport["data"]["files"],
   findings: PerformanceFinding[],
   ai: AiReportSection,
+  devBuild: boolean,
 ): string[] {
   const out: string[] = [];
+  if (devBuild) {
+    out.push("The Lighthouse report was recorded against a development build, so its metrics are not representative. Re-run Lighthouse on a production build.");
+  }
   if (files.some((f) => f.detectedFormat === "lighthouse" && f.status === "parsed")) {
     out.push("Lighthouse metrics come from a lab run under simulated conditions and can differ from real-user (field) data.");
   }

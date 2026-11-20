@@ -74,6 +74,20 @@ const RULES: Record<string, OpportunityRule> = {
   },
 };
 
+// Lighthouse 13 insight audits that replace the classic audits above.
+RULES["render-blocking-insight"] = RULES["render-blocking-resources"]!;
+RULES["image-delivery-insight"] = {
+  category: "images",
+  title: (o) => `Images could be delivered more efficiently${o.estimatedSavingsBytes ? ` (~${formatBytes(o.estimatedSavingsBytes)})` : ""}`,
+  impact: "Oversized or poorly encoded image bytes compete with critical resources for bandwidth, especially on mobile.",
+  recommendation:
+    "Serve images at the size they are displayed (accurate `sizes`/srcset), in AVIF or WebP, with sensible compression. Lazy-load images below the fold, but never the LCP image.",
+  fix: (fw) =>
+    fw === "nextjs"
+      ? `import Image from "next/image";\n<Image src={src} alt="..." width={400} height={267} sizes="(max-width: 768px) 100vw, 400px" />`
+      : `<img src="/card-400.webp" srcset="/card-400.webp 400w, /card-800.webp 800w" sizes="(max-width: 768px) 100vw, 400px" loading="lazy" alt="..." />`,
+};
+
 export class LighthouseOpportunitiesAnalyzer implements Analyzer {
   readonly id = "lighthouse-opportunities";
   readonly description = "Turns Lighthouse's load opportunities (unused JS, render-blocking resources, images) into evidence-backed findings.";
