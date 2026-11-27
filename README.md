@@ -10,8 +10,8 @@ A Chrome extension (Manifest V3 side panel) and a Fastify backend. You select a 
 An optional LLM (Gemini, Ollama, Groq and others) explains the findings, but it cannot invent evidence or overrule severity.
 
 > **Status:**
-> - **Analyzed:** source code and Lighthouse reports.
-> - **Detected but not analyzed yet:** HAR, webpack stats and React Profiler uploads.
+> - **Analyzed:** source code, Lighthouse reports and HAR network recordings.
+> - **Detected but not analyzed yet:** webpack stats and React Profiler uploads.
 >
 > See [docs/roadmap.md](docs/roadmap.md). Presenting it? See [docs/demo-guide.md](docs/demo-guide.md).
 
@@ -52,7 +52,7 @@ pnpm build:extension      # or: pnpm dev:extension (rebuilds on change)
 2. Click **Load unpacked** and select `apps/extension/dist`.
 3. Click the toolbar icon. The side panel opens.
 4. Click **Select project folder** and choose your React/Next.js project root. Only source files, `package.json` and `next.config` are read; `node_modules`, build output, `.env` files and keys are skipped.
-5. Optionally, drop a Lighthouse JSON report of the same app into the panel, then click **Analyze**. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
+5. Optionally, drop a Lighthouse JSON report and/or a HAR recording of the same app into the panel, then click **Analyze**. For a HAR: DevTools → Network → reload the page → ⬇ *Export HAR*. Only timings, sizes, status codes and redacted URLs are kept; headers, cookies and response bodies are dropped. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
 
 After rebuilding, click the reload icon on the extension card. If the API is not on `http://localhost:8787`, click the status chip in the panel header to change the URL.
 
@@ -61,7 +61,7 @@ For a locked-down deployment, set `ALLOWED_EXTENSION_IDS` to your extension ID (
 ## Command line (no browser)
 
 ```bash
-pnpm analyze /path/to/project [/path/to/lighthouse.json] [--ai]
+pnpm analyze /path/to/project [/path/to/lighthouse.json] [/path/to/recording.har] [--ai]
 ```
 
 ## Ask AI (no API key needed)

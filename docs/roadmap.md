@@ -40,6 +40,13 @@
 - [x] `pnpm analyze` command-line runner
 - [x] Demo guide
 
+- [x] **HAR (network) analysis**:
+  - `HarAdapter` keeps only timings, sizes, status codes and redacted URLs (never headers, cookies, bodies)
+  - Repeats counted on the full URL, cache hits ignored; Firefox/Safari exports supported via MIME type
+  - `NetworkAnalyzer`: slow document TTFB, duplicate API calls, slow API calls, large scripts, page weight, failed requests
+  - First-party vs third-party: the page's site (subdomains included) is yours; embeds and analytics (e.g. YouTube telemetry) get a separate low-severity finding instead of counting as your duplicate or slow API calls
+  - Network card in the Metrics tab; `pnpm analyze` accepts a `.har`; JSON/HAR limit raised to 25 MB
+
 - [x] "Ask AI" handoff: open the report in ChatGPT, Claude, Perplexity, Gemini or Copilot (prefilled link or clipboard), with no server-side provider or key
 
 ## Not yet verified
@@ -51,9 +58,7 @@
 
 ## Phase 2: remaining adapters
 
-- [ ] **HAR**:
-  - Request timings, DNS and connect times, transfer sizes, repeated requests
-  - Redaction: headers, cookies, query strings, POST bodies, response content
+- [ ] **HAR follow-ups**: link duplicate API calls to the `useEffect` that fetches them in source; caching-header checks; a full public-suffix list for site detection
 - [ ] **Webpack stats**:
   - Chunk and initial-chunk sizes, largest modules, duplicate packages
   - Pluggable parsers for Vite/Rollup (`rollup-plugin-visualizer`) and the Next.js build manifest

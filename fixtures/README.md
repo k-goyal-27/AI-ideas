@@ -9,4 +9,6 @@
 | `lighthouse/simulated-lighthouse-10-partial.json` | Older report with missing/errored audits |
 | `lighthouse/simulated-prompt-injection.json` | Report text that contains an instruction-injection attempt and a fake secret |
 | `lighthouse/invalid-*.json` | Validation failure cases |
-| `har/`, `bundle/`, `profiler/` | Minimal files for format detection only (their adapters arrive in Phase 2) |
+| `har/simulated-next-shop.har` | Page load of the sample shop: slow document TTFB, a duplicated and a slow API call, a 650 KiB chunk, a 404, and auth headers that must never reach the report |
+| `har/simulated-minimal.har` | One request with an `Authorization` header (redaction check) |
+| `bundle/`, `profiler/` | Minimal files for format detection only (their adapters arrive in Phase 2) |

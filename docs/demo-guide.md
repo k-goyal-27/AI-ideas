@@ -8,7 +8,8 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 
 1. **Ask AI, with no API key.** One click opens the report in ChatGPT, Claude, Perplexity, Gemini or Copilot, under the developer's own account. The prompt carries the same redacted findings and guardrails a server-side provider gets.
 2. **Live AI explanations, verified against a real model** (Groq `openai/gpt-oss-120b`). Last week this was only unit-tested with a mocked API.
-3. **Code locations for Lighthouse opportunities.** More Lighthouse items now link to the component and line that cause them.
+3. **Network analysis from a HAR file.** Export the Network panel and drop it in. The tool finds slow server responses, API calls made several times in one page load, slow API calls, oversized scripts and failed requests. Headers, cookies and response bodies are never kept in the report or sent to AI; the file is processed in memory on our API and discarded.
+4. **Code locations for Lighthouse opportunities.** More Lighthouse items now link to the component and line that cause them.
 
 ## The one-line pitch
 
@@ -56,6 +57,7 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
    - Pick the page that matters most, such as the home page or a product page.
    - Open it in Chrome → DevTools → **Lighthouse** → Mobile, Performance → **Analyze page load** → ⋮ → **Save as JSON**.
    - A deployed staging URL works just as well. The source folder must be the same version of the code.
+   - **Record a HAR of the same page:** DevTools → Network → tick *Disable cache* → reload → ⬇ **Export HAR**. Keep it under 25 MB (close other tabs, record only the page load).
 4. **Do a full dry run.** Pick the project folder, add the Lighthouse JSON and click Analyze. **Read every finding before the call.** Note one or two you have checked in the code, so you can open them live.
 5. **Backup if Chrome misbehaves:**
    ```bash
@@ -71,10 +73,11 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 |---|---|---|
 | 0:00 | Show the Lighthouse report of the company page | "This is what we have today: numbers and generic advice. Which file do I change?" |
 | 1:30 | Open the side panel and click **Select project folder** | "It reads only source files. node_modules, build output, .env and keys are skipped before anything is read. Nothing is executed or stored." Point at the "N source files · skipped X folders" line. |
-| 2:30 | Drop the Lighthouse JSON and click **Analyze** | "The rules engine runs first and is deterministic. AI only explains." |
+| 2:30 | Drop the Lighthouse JSON **and the HAR**, then click **Analyze** | "The rules engine runs first and is deterministic. AI only explains." |
 | 3:00 | **Overview** tab | Score, framework detected from package.json, counts by severity. |
 | 4:00 | **Issues** tab: open the top code-linked finding (blue file chip) | "Lighthouse said the LCP element is this image. The tool found the JSX line that renders it." Open the file in your editor at that line. |
 | 6:00 | Open a **potential** finding (e.g. a heavy library or a `useEffect` issue) | "Static findings are labelled *potential* and capped at medium. It never claims more than the evidence shows." Expand "Why this severity". |
+| 7:00 | **New: Metrics → Network (HAR)** card, then the duplicate-API finding in Issues | "Lighthouse can't tell you that `/api/products` is called three times per page load. The HAR can, and the source analysis points at the `useEffect` that likely does it." |
 | 7:30 | **Plan** tab | "One ordered plan: what to fix first and why." |
 | 8:00 | **New: Ask AI** bar at the top of the dashboard: pick ChatGPT or Claude | "No key and no server cost. The report opens in the developer's own AI tool, prefilled. It holds the same redacted findings, and the prompt keeps the AI to the measured numbers." Show **Copy prompt** and **Download .md** for the full report. |
 | 9:00 | *(If AI is on)* open the AI explanation inside a finding | "Now verified against a real model. AI answers are validated: unknown findings, invented numbers or 'confirmed' claims about unverified issues are rejected and retried." |
@@ -116,7 +119,6 @@ Any React or Next.js project (App or Pages Router; Vite and CRA apps too). No se
 2. **Next (2–3 weeks):**
    - a CI check on every pull request that comments new findings (`pnpm analyze` in GitHub Actions)
    - bundle-stats analysis (exact KB per dependency)
-   - HAR analysis (duplicate and slow API calls)
 3. **Later:**
    - React Profiler import to *confirm* render issues
    - track scores per project over time

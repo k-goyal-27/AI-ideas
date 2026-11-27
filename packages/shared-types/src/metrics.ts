@@ -108,27 +108,56 @@ export const ReactProfilerMetricsSchema = z.object({
 });
 export type ReactProfilerMetrics = z.infer<typeof ReactProfilerMetricsSchema>;
 
-// ---------------------------------------------------------------- Network / HAR (planned: Phase 2)
+// ---------------------------------------------------------------- Network / HAR
 
 export const NetworkRequestSchema = z.object({
+  /** Index in the HAR's `log.entries`, for evidence references. */
+  index: z.number().int().nonnegative(),
   /** Already redacted: query strings and credentials removed. */
   url: z.string(),
   method: z.string(),
+  /** 0 when the request never got a response (blocked, aborted, offline). */
   status: z.number().int(),
+  /** Chrome's `_resourceType` (document, script, fetch, xhr, image, …), when present. */
   resourceType: z.string().optional(),
+  /** Milliseconds since the first request in the recording. */
+  startedAtMs: z.number().nonnegative().optional(),
   totalMs: z.number().nonnegative().optional(),
-  dnsMs: z.number().optional(),
-  connectMs: z.number().optional(),
-  waitMs: z.number().optional(),
-  transferSizeBytes: z.number().optional(),
+  dnsMs: z.number().nonnegative().optional(),
+  connectMs: z.number().nonnegative().optional(),
+  /** Time to first byte after the request was sent. */
+  waitMs: z.number().nonnegative().optional(),
+  transferSizeBytes: z.number().nonnegative().optional(),
+  isDocument: z.boolean(),
+  failed: z.boolean(),
+  /** Served from a different site than the recorded page (e.g. youtube.com, google-analytics.com). */
+  thirdParty: z.boolean().optional(),
 });
+export type NetworkRequest = z.infer<typeof NetworkRequestSchema>;
 
 export const NetworkMetricsSchema = z.object({
   fileId: z.string(),
+  /** The recorded page (the first document request), redacted. */
+  pageUrl: z.string().optional(),
+  creator: z.string().optional(),
+  /** The page's own site (registrable domain, e.g. example.com); its subdomains count as first-party. */
+  firstPartySite: z.string().optional(),
+  /** How firstPartySite was determined. "most-requests" is a guess, used when the page load was not recorded. */
+  firstPartySource: z.enum(["document", "page-title", "most-requests"]).optional(),
   requestCount: z.number().int().nonnegative(),
   totalTransferBytes: z.number().nonnegative().optional(),
   requests: z.array(NetworkRequestSchema),
-  repeatedRequests: z.array(z.object({ method: z.string(), url: z.string(), count: z.number().int() })),
+  /** Same method and full URL (query included) requested more than once; `url` is redacted. */
+  repeatedRequests: z.array(
+    z.object({
+      method: z.string(),
+      url: z.string(),
+      count: z.number().int(),
+      resourceType: z.string().optional(),
+      thirdParty: z.boolean().optional(),
+      indexes: z.array(z.number().int()),
+    }),
+  ),
 });
 export type NetworkMetrics = z.infer<typeof NetworkMetricsSchema>;
 

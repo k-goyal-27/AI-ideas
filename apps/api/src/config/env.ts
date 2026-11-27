@@ -15,7 +15,7 @@ const EnvSchema = z.object({
   RATE_LIMIT_WINDOW: z.string().default("1 minute"),
 
   MAX_FILES: z.coerce.number().int().positive().default(10),
-  MAX_JSON_FILE_MB: z.coerce.number().positive().default(5),
+  MAX_JSON_FILE_MB: z.coerce.number().positive().default(25),
   MAX_ZIP_FILE_MB: z.coerce.number().positive().default(20),
   MAX_SOURCE_BUNDLE_MB: z.coerce.number().positive().default(20),
 

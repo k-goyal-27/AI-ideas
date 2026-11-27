@@ -26,7 +26,7 @@ export type HealthState =
   | { status: "ok"; health: HealthResponse }
   | { status: "unreachable"; message: string };
 
-const FALLBACK_LIMITS = { maxFiles: 10, maxJsonFileBytes: 5 * 1048576, maxZipFileBytes: 20 * 1048576, maxSourceBundleBytes: 20 * 1048576 };
+const FALLBACK_LIMITS = { maxFiles: 10, maxJsonFileBytes: 25 * 1048576, maxZipFileBytes: 20 * 1048576, maxSourceBundleBytes: 20 * 1048576 };
 
 export function useInvestigation() {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES);

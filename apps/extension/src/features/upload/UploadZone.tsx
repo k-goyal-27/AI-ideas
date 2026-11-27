@@ -25,9 +25,9 @@ export function UploadZone({ onFiles, disabled }: { onFiles: (files: File[]) => 
         over ? "border-accent bg-accent/5" : "border-line hover:border-muted"
       } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
     >
-      <p className="font-medium">Drop a Lighthouse report here</p>
-      <p className="mt-1 text-muted">or click to choose files</p>
-      <p className="mt-2 text-[11px] text-muted">Lighthouse JSON of the same app links measured problems to your code</p>
+      <p className="font-medium">Drop a Lighthouse report or HAR file here</p>
+      <p className="mt-1 text-muted">or click to choose files (you can add both)</p>
+      <p className="mt-2 text-[11px] text-muted">Lighthouse JSON links measured problems to your code · HAR (DevTools → Network → Export HAR) finds slow and duplicate requests</p>
       <input
         ref={input}
         type="file"

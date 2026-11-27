@@ -4,7 +4,8 @@ import { type BrowserContext, chromium, expect, test } from "@playwright/test";
 const EXTENSION_PATH = fileURLToPath(new URL("../apps/extension/dist", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/lighthouse/simulated-lighthouse-12-mobile.json", import.meta.url));
 const SOURCE_DIR = fileURLToPath(new URL("../fixtures/source/sample-next-shop", import.meta.url));
-const HAR = fileURLToPath(new URL("../fixtures/har/simulated-minimal.har", import.meta.url));
+const HAR = fileURLToPath(new URL("../fixtures/har/simulated-next-shop.har", import.meta.url));
+const STATS = fileURLToPath(new URL("../fixtures/bundle/simulated-webpack-stats.json", import.meta.url));
 
 let context: BrowserContext;
 let extensionId: string;
@@ -27,16 +28,17 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   await expect(page.getByText("API connected")).toBeVisible();
   await expect(page.getByText(/AI explanations are off on this server/)).toBeVisible();
 
-  await page.getByTestId("file-input").setInputFiles([FIXTURE, HAR]);
+  await page.getByTestId("file-input").setInputFiles([FIXTURE, HAR, STATS]);
   await expect(page.getByText("Lighthouse", { exact: true })).toBeVisible();
-  await expect(page.getByText("Not analyzed yet")).toBeVisible();
+  await expect(page.getByText("HAR", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not analyzed yet")).toHaveCount(1); // only the webpack stats
 
-  await page.getByRole("button", { name: /Analyze 2 file/ }).click();
+  await page.getByRole("button", { name: /Analyze 3 file/ }).click();
 
   // Overview
   await expect(page.getByText("shop.example.com", { exact: true })).toBeVisible();
   await expect(page.getByText("Next.js")).toBeVisible();
-  await expect(page.getByText(/9 findings from 2 analyzer/)).toBeVisible();
+  await expect(page.getByText(/15 findings from 3 analyzer/)).toBeVisible();
   await expect(page.getByText("unsupported-yet")).toBeVisible();
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
 
@@ -55,11 +57,19 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   // Metrics
   await page.getByRole("tab", { name: "Metrics" }).click();
   await expect(page.getByText("5.2 s")).toBeVisible();
+  await expect(page.getByText("Network (HAR)")).toBeVisible();
+  await expect(page.getByText("Requested more than once")).toBeVisible();
+  await expect(page.getByText("3×")).toHaveCount(2); // /api/products (yours) and YouTube log_event (3rd-party)
+  await expect(page.getByText("Your site: example.com")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/simulated-token|abc123/);
+  await page.screenshot({ path: "test-results/metrics.png", fullPage: true });
 
   // Issues: expand the top finding and check its evidence
   await page.getByRole("tab", { name: /Issues/ }).click();
   await page.getByRole("button", { name: /Total Blocking Time is poor/ }).click();
   await expect(page.getByText(/Total Blocking Time measured at 1.3 s/)).toBeVisible();
+  await page.getByRole("button", { name: /API request\(s\) are fetched more than once/ }).click();
+  await expect(page.getByText(/api\/products\?\[REDACTED\] requested 3 times/)).toBeVisible();
   await page.screenshot({ path: "test-results/issues.png", fullPage: true });
 
   // Plan → jump to a finding
@@ -71,7 +81,7 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
 
   // New investigation resets the panel
   await page.getByRole("button", { name: "New investigation" }).click();
-  await expect(page.getByText("Drop a Lighthouse report here")).toBeVisible();
+  await expect(page.getByText("Drop a Lighthouse report or HAR file here")).toBeVisible();
 });
 
 test("links Lighthouse problems to exact source locations from a project folder", async () => {

@@ -47,3 +47,16 @@ export function thresholdsFor(formFactor: FormFactor | undefined): MetricThresho
 export const OPPORTUNITY_MIN = { bytes: 10 * 1024, ms: 50 };
 /** Estimated savings at or above which an opportunity is rated "medium" rather than "low". */
 export const OPPORTUNITY_MEDIUM = { bytes: 100 * 1024, ms: 150 };
+
+/** Network (HAR) rules. TTFB thresholds from web.dev (good <= 800 ms, poor > 1800 ms). */
+export const NETWORK_THRESHOLDS = {
+  ttfb: { good: 800, poor: 1800, source: "web.dev TTFB thresholds" },
+  /** fetch/xhr calls slower than this are reported. */
+  slowApiMs: 1000,
+  /** A single script larger than this (transferred) is reported. */
+  largeScriptBytes: 500 * 1024,
+  /** Total page weight above this is reported (HTTP Archive median mobile page is ~2.3 MiB). */
+  heavyPageBytes: 3 * 1024 * 1024,
+  /** Third-party transfer above this is reported even without repeated requests. */
+  thirdPartyBytes: 500 * 1024,
+} as const;

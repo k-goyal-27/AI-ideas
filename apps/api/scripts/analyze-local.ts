@@ -2,7 +2,7 @@
  * Command-line runner: analyze a local project folder (and optionally a Lighthouse report)
  * with the same pipeline as the API, and print the prioritized findings.
  *
- *   pnpm analyze <project-folder> [lighthouse-report.json] [--ai]
+ *   pnpm analyze <project-folder> [lighthouse-report.json] [recording.har] [--ai]
  *
  * The folder is filtered with the same rules as the extension (no node_modules, build output,
  * .env, keys or tests), parsed, and never executed.
@@ -19,9 +19,9 @@ import { InvestigationService } from "../src/services/investigation.service.js";
 
 const args = process.argv.slice(2);
 const useAI = args.includes("--ai");
-const [folder, lighthouse] = args.filter((a) => !a.startsWith("--"));
+const [folder, ...reports] = args.filter((a) => !a.startsWith("--"));
 if (!folder) {
-  console.error("Usage: pnpm analyze <project-folder> [lighthouse-report.json] [--ai]");
+  console.error("Usage: pnpm analyze <project-folder> [lighthouse-report.json] [recording.har] [--ai]");
   process.exit(1);
 }
 const base = process.env.INIT_CWD ?? process.cwd();
@@ -31,9 +31,10 @@ const files: UploadedFile[] = [];
 const bundle = bundleFromDirectory(resolve(base, folder));
 const bundleBytes = encoder.encode(JSON.stringify(bundle));
 files.push({ id: "source", name: `${bundle.rootName}${SOURCE_BUNDLE_FILE_SUFFIX}`, size: bundleBytes.byteLength, buffer: bundleBytes });
-if (lighthouse) {
-  const buf = new Uint8Array(readFileSync(resolve(base, lighthouse)));
-  files.push({ id: "lighthouse", name: "lighthouse.json", size: buf.byteLength, buffer: buf });
+for (const [i, report] of reports.entries()) {
+  const buf = new Uint8Array(readFileSync(resolve(base, report)));
+  const name = report.toLowerCase().endsWith(".har") ? "recording.har" : "lighthouse.json";
+  files.push({ id: `report-${i + 1}`, name, size: buf.byteLength, buffer: buf });
 }
 
 const config = loadConfig();

@@ -34,7 +34,7 @@ The extension imports `data-adapters` and `analysis-engine` so that the file-typ
 
 1. **Upload.** `analyze.controller.ts` reads the multipart parts into memory buffers. Nothing is written to disk, so there are no temp files to clean up.
    - **Allowed types:** `.json`, `.har` and `.zip`.
-   - **Limits:** 5 MB per JSON/HAR file, 20 MB per ZIP, 10 files at most (all configurable).
+   - **Limits:** 25 MB per JSON/HAR file (`MAX_JSON_FILE_MB`; real HAR exports are often over 5 MB), 20 MB per ZIP, 10 files at most (all configurable).
    - **File names:** reduced to the base name and limited to a safe character set.
 2. **Detection.** `AdapterRegistry.detect` asks each adapter's `canHandle` in registration order. JSON is parsed once per file and cached.
 3. **Validation and parsing.** The registry runs each adapter's `validate` and then `parse`, and merges the outputs into `NormalizedPerformanceData`. Each file gets a status:

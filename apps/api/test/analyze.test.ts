@@ -67,9 +67,20 @@ describe("POST /api/analyze", () => {
   });
 
   it("reports detected-but-unsupported formats instead of dropping them", async () => {
-    const res = await post([fixtureFile("lighthouse/simulated-lighthouse-12-mobile.json"), fixtureFile("har/simulated-minimal.har")]);
+    const res = await post([fixtureFile("lighthouse/simulated-lighthouse-12-mobile.json"), fixtureFile("bundle/simulated-webpack-stats.json")]);
     const report = InvestigationReportSchema.parse(res.json());
-    expect(report.data.files.map((f) => [f.detectedFormat, f.status])).toEqual([["lighthouse", "parsed"], ["har", "unsupported-yet"]]);
+    expect(report.data.files.map((f) => [f.detectedFormat, f.status])).toEqual([["lighthouse", "parsed"], ["bundle", "unsupported-yet"]]);
+  });
+
+  it("analyzes a HAR recording without leaking headers or query strings", async () => {
+    const res = await post([fixtureFile("har/simulated-next-shop.har")]);
+    const report = InvestigationReportSchema.parse(res.json());
+    expect(report.data.files[0]).toMatchObject({ detectedFormat: "har", status: "parsed" });
+    expect(report.analysis.analyzersRun).toContain("network");
+    expect(report.analysis.findings.map((f) => f.id.replace(/-file-.*$/, "")).sort()).toEqual(
+      ["har-document-ttfb", "har-duplicate-api", "har-failed-requests", "har-large-scripts", "har-slow-api", "har-third-party"],
+    );
+    expect(res.body).not.toMatch(/simulated-token|session=|abc123|user=42/);
   });
 
   it("merges validated AI explanations when requested", async () => {

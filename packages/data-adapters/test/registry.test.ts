@@ -36,7 +36,7 @@ describe("AdapterRegistry.process", () => {
     const data = await registry.process(
       [
         fixture("lighthouse/simulated-lighthouse-12-mobile.json", "a"),
-        fixture("har/simulated-minimal.har", "b"),
+        fixture("bundle/simulated-webpack-stats.json", "b"),
         fixture("lighthouse/invalid-runtime-error.json", "c"),
         jsonFile("unknown.json", { foo: 1 }, "d"),
       ],
