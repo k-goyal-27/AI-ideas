@@ -52,6 +52,7 @@ The extension imports `data-adapters` and `analysis-engine` so that the file-typ
    - The result is sorted by `priorityScore` (severity weight × confidence, with potential findings discounted).
 5. **AI (optional).** The AI stage runs only when the server has a provider **and** the request has `useAI=true`. Without consent there is no call at all. See [AI guardrails](#ai-guardrails).
 6. **Report.** The pipeline assembles an `InvestigationReport`:
+   - `handoff`: a chat-ready prompt for the developer's own AI tool (see [AI handoff](#ai-handoff)), present whenever there are findings
    - an optimization plan (AI order where valid, then rule order)
    - disclaimers
 
@@ -166,6 +167,17 @@ The engine's severity is never replaced. An AI `severityOverride` is shown next 
 - `GeminiProvider` calls Gemini's REST API, with the key in a header.
 
 Both use `fetch`, with no SDKs. `isLocal` is true for localhost endpoints, and the extension uses it to tell the user whether data leaves the machine.
+
+## AI handoff
+
+The "Ask AI" bar lets a developer use AI with no provider configured on the server.
+
+- `buildHandoffPrompt` (`packages/ai-engine/src/prompts/handoff.ts`) reuses `buildPromptPayload` and `sanitizeForPrompt`, so it carries the same redacted data as a provider call. Instead of the JSON contract, it asks for a readable answer, but keeps the guardrails: no invented numbers, "potential" means unverified, and the `<untrusted_data>` boundary.
+- Both prompts carry the report's own caveats ("Notes from the analysis tool") and the `developmentBuild` flag. The AI is told to lead with "re-measure a production build" when the numbers come from `next dev`.
+- `buildCompactHandoffPrompt` keeps the encoded prompt within `HANDOFF_URL_BUDGET` (6,000 characters), so it fits in a `?q=` link. It uses plain text rather than JSON, since JSON punctuation triples in size when URL-encoded. It drops lower-priority findings first, but keeps up to half the places for code-linked findings (`isCodeLinked`) and prefers their `file:line` evidence lines.
+- The extension (`apps/extension/src/services/ai-tools.ts`, `planHandoff`) prefills the full prompt if it fits, then the compact one. If neither fits, or the tool has no prefill link, it copies the full prompt and opens the tool's home page. The extension itself sends nothing.
+
+**What this does not give you:** the AI's answer is never validated or brought back into the report. Use a server-side provider for that.
 
 ## Security and privacy
 

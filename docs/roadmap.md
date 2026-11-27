@@ -40,6 +40,8 @@
 - [x] `pnpm analyze` command-line runner
 - [x] Demo guide
 
+- [x] "Ask AI" handoff: open the report in ChatGPT, Claude, Perplexity, Gemini or Copilot (prefilled link or clipboard), with no server-side provider or key
+
 ## Not yet verified
 
 - [ ] A live LLM call. The provider HTTP contracts are unit-tested with a mocked `fetch`, but no real Ollama, Groq or Gemini model has been run against the prompt yet. Prompt quality with small local models needs testing.

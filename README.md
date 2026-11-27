@@ -64,7 +64,17 @@ For a locked-down deployment, set `ALLOWED_EXTENSION_IDS` to your extension ID (
 pnpm analyze /path/to/project [/path/to/lighthouse.json] [--ai]
 ```
 
-## AI providers
+## Ask AI (no API key needed)
+
+Every report with findings shows an **Ask AI** bar at the top of the dashboard. Pick ChatGPT, Claude, Perplexity, Gemini or Microsoft Copilot, and the report opens in that tool in a new tab, under your own account. The server needs no AI provider and no key for this.
+
+- **ChatGPT, Claude and Perplexity** open with the prompt already filled in (`?q=` link). A full report is usually too long for a URL, so the link carries a shortened prompt with the top findings. Use **Copy prompt** for everything.
+- **Gemini and Copilot** have no prefill link. The prompt is copied to the clipboard and the tool opens, so you only need to paste.
+- **Download .md** saves the full prompt to attach as a file.
+
+The prompt contains the same redacted metrics and findings that a configured provider would get. Its instructions keep the AI to the measured data, and it treats uploaded content as untrusted. The answer stays in the AI tool, though. Per-finding AI cards, AI plan ordering and the output guardrails need a server-side provider (below).
+
+## AI providers (optional, server-side)
 
 AI is **off by default** (`AI_PROVIDER=none`): you get rule-based findings only. When AI is enabled on the server, every analysis still needs the developer's consent, given through a toggle in the panel. The panel shows whether the provider is local or external. Raw files are never sent. The provider receives only redacted metrics and findings.
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { generateRecommendations, type LLMProvider } from "@afi/ai-engine";
+import { buildCompactHandoffPrompt, buildHandoffPrompt, generateRecommendations, type LLMProvider } from "@afi/ai-engine";
 import type { AnalysisEngine } from "@afi/analysis-engine";
 import type { AdapterRegistry, UploadedFile } from "@afi/data-adapters";
 import {
@@ -56,6 +56,11 @@ export class InvestigationService {
       aiPriority = result.priorityOrder;
     }
 
+    const devBuild = data.lighthouse.some((l) => l.developmentBuild === true);
+    const disclaimers = buildDisclaimers(data.files, findings, ai, devBuild);
+    // The handoff carries the same caveats the panel shows (minus the server-AI one), so the chat AI knows how far to trust the numbers.
+    const notes = buildDisclaimers(data.files, findings, { status: "disabled" }, devBuild);
+    const handoffInput = { data, findings: analysis.findings };
     const report: InvestigationReport = {
       schemaVersion: 1,
       id: randomUUID(),
@@ -63,8 +68,15 @@ export class InvestigationService {
       data,
       analysis: { ...analysis, findings },
       ai,
+      handoff:
+        analysis.findings.length > 0
+          ? {
+              prompt: buildHandoffPrompt(handoffInput, { notes }),
+              compactPrompt: buildCompactHandoffPrompt(handoffInput, notes),
+            }
+          : undefined,
       optimizationPlan: buildPlan(findings, aiPriority),
-      disclaimers: buildDisclaimers(data.files, findings, ai, data.lighthouse.some((l) => l.developmentBuild === true)),
+      disclaimers,
     };
     // The response contract is enforced on the way out as well as on the way in.
     return InvestigationReportSchema.parse(report);

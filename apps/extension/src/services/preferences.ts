@@ -7,11 +7,14 @@ export interface Preferences {
   apiBaseUrl: string;
   /** The developer's explicit consent to send findings to the configured AI provider. */
   aiConsent: boolean;
+  /** The chat AI tool last used with "Ask AI" (an id from ai-tools.ts). */
+  aiTool: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   apiBaseUrl: "http://localhost:8787",
   aiConsent: false,
+  aiTool: "chatgpt",
 };
 
 const KEY = "afi.preferences";

@@ -1,6 +1,7 @@
 import type { InvestigationReport } from "@afi/shared-types";
 import { useState } from "react";
 import { Tabs } from "../../components/ui";
+import { AskAiMenu } from "./AskAiMenu";
 import { isCodeFinding } from "./code-locations";
 import { FindingCard } from "./FindingCard";
 import { IssuesList } from "./IssuesList";
@@ -10,7 +11,15 @@ import { Overview } from "./Overview";
 
 type Tab = "code" | "overview" | "metrics" | "issues" | "plan";
 
-export function ResultsDashboard({ report }: { report: InvestigationReport }) {
+export function ResultsDashboard({
+  report,
+  aiTool,
+  onAiToolChange,
+}: {
+  report: InvestigationReport;
+  aiTool: string;
+  onAiToolChange: (id: string) => void;
+}) {
   const codeFindings = report.analysis.findings.filter(isCodeFinding);
   const [tab, setTab] = useState<Tab>(codeFindings.length > 0 ? "code" : "overview");
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -23,6 +32,7 @@ export function ResultsDashboard({ report }: { report: InvestigationReport }) {
 
   return (
     <div className="space-y-3">
+      {report.handoff && <AskAiMenu handoff={report.handoff} toolId={aiTool} onToolChange={onAiToolChange} />}
       <Tabs
         value={tab}
         onChange={setTab}

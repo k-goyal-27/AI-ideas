@@ -23,7 +23,7 @@ export function App() {
               <p className="text-[11px] text-muted">Report generated {new Date(report.createdAt).toLocaleTimeString()}</p>
               <Button variant="ghost" onClick={state.reset}>New investigation</Button>
             </div>
-            <ResultsDashboard report={report} />
+            <ResultsDashboard report={report} aiTool={state.prefs.aiTool} onAiToolChange={(id) => state.updatePrefs({ aiTool: id })} />
           </>
         ) : (
           <>

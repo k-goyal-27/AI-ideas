@@ -50,6 +50,15 @@ export const OptimizationPlanItemSchema = z.object({
 });
 export type OptimizationPlanItem = z.infer<typeof OptimizationPlanItemSchema>;
 
+/** A ready-made prompt the developer can open in their own AI tool, so no server-side provider is needed. */
+export const AiHandoffSchema = z.object({
+  /** Full prompt, for copying or downloading. */
+  prompt: z.string(),
+  /** A shorter version that fits in a `?q=` URL; absent when nothing fits. */
+  compactPrompt: z.string().optional(),
+});
+export type AiHandoff = z.infer<typeof AiHandoffSchema>;
+
 export const InvestigationReportSchema = z.object({
   schemaVersion: z.literal(1),
   id: z.string(),
@@ -57,6 +66,8 @@ export const InvestigationReportSchema = z.object({
   data: NormalizedPerformanceDataSchema,
   analysis: PerformanceAnalysisResultSchema,
   ai: AiReportSectionSchema,
+  /** Present whenever there are findings to discuss. */
+  handoff: AiHandoffSchema.optional(),
   optimizationPlan: z.array(OptimizationPlanItemSchema),
   disclaimers: z.array(z.string()),
 });

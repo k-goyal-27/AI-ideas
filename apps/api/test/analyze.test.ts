@@ -54,6 +54,9 @@ describe("POST /api/analyze", () => {
     expect(report.analysis.severityCounts).toEqual({ critical: 1, high: 2, medium: 5, low: 1 });
     expect(report.optimizationPlan[0]).toMatchObject({ rank: 1, findingId: report.analysis.findings[0]!.id, rationaleSource: "rules" });
     expect(JSON.stringify(report)).not.toContain("token=abc123");
+    // Even with AI off, the report carries a prompt for the developer's own AI tool.
+    expect(report.handoff?.prompt).toContain(report.analysis.findings[0]!.id);
+    expect(encodeURIComponent(report.handoff!.compactPrompt!).length).toBeLessThanOrEqual(6000);
   });
 
   it("returns no findings for a fast page", async () => {

@@ -40,6 +40,18 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   await expect(page.getByText("unsupported-yet")).toBeVisible();
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
 
+  // Ask AI: works with AI off on the server, opening the user's own tool with a prefilled prompt
+  await context.route(/^https:\/\/(chatgpt\.com|gemini\.google\.com)\//, (route) => route.fulfill({ body: "stub" }));
+  await expect(page.getByTestId("ask-ai")).toBeVisible();
+  const [chat] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open in ChatGPT" }).click()]);
+  expect(chat.url()).toMatch(/^https:\/\/chatgpt\.com\/\?q=.+untrusted_data/);
+  await chat.close();
+  await page.getByLabel("AI tool").selectOption("gemini");
+  const [gemini] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Open in Gemini" }).click()]);
+  expect(gemini.url()).toBe("https://gemini.google.com/app");
+  await gemini.close();
+  await expect(page.getByRole("status")).toContainText(/Gemini/);
+
   // Metrics
   await page.getByRole("tab", { name: "Metrics" }).click();
   await expect(page.getByText("5.2 s")).toBeVisible();
