@@ -44,7 +44,9 @@
 
 ## Not yet verified
 
-- [ ] A live LLM call. The provider HTTP contracts are unit-tested with a mocked `fetch`, but no real Ollama, Groq or Gemini model has been run against the prompt yet. Prompt quality with small local models needs testing.
+- [x] A live LLM call (2026-11-27, Groq): `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` pass validation and enrich the sample report. `openai/gpt-oss-20b` fails with Groq `json_validate_failed` (HTTP 400), so don't use it.
+- [ ] Prompt quality with small local models (Ollama) and Gemini still needs testing.
+- [ ] Retry once when the provider itself returns an error (today only a validation failure triggers the retry).
 - [ ] A **real** Lighthouse report from a sample React or Next.js app (all fixtures are simulated).
 
 ## Phase 2: remaining adapters

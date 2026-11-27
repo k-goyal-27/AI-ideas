@@ -4,6 +4,12 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 
 ---
 
+## What's new since last week (open with this, about 1 minute)
+
+1. **Ask AI, with no API key.** One click opens the report in ChatGPT, Claude, Perplexity, Gemini or Copilot, under the developer's own account. The prompt carries the same redacted findings and guardrails a server-side provider gets.
+2. **Live AI explanations, verified against a real model** (Groq `openai/gpt-oss-120b`). Last week this was only unit-tested with a mocked API.
+3. **Code locations for Lighthouse opportunities.** More Lighthouse items now link to the component and line that cause them.
+
 ## The one-line pitch
 
 > **Lighthouse tells you *that* your page is slow. This tells you *which file and line* makes it slow, and how to fix it in React/Next.js.**
@@ -30,13 +36,15 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 
 ## Before the demo (tonight)
 
-1. **Get a Gemini key** (optional, free): <https://aistudio.google.com/apikey>. Create `.env` in the repo root:
+1. **Set up live AI** (optional, free). Groq is verified. Create `.env` in the repo root:
    ```
-   AI_PROVIDER=gemini
-   GEMINI_API_KEY=your-key
-   GEMINI_MODEL=gemini-2.5-flash
+   AI_PROVIDER=openai-compatible
+   AI_BASE_URL=https://api.groq.com/openai/v1
+   AI_MODEL=openai/gpt-oss-120b      # or qwen/qwen3.8-27b. NOT openai/gpt-oss-20b (fails JSON mode)
+   AI_API_KEY=your-groq-key
    ```
-   > Gemini's free tier may use prompts to improve Google's models. With AI on, the findings sent to Gemini include **file paths, line numbers and one-line code snippets** (never whole files). Check that this is acceptable for the project you demo. If not, leave AI off: the core value doesn't depend on it.
+   Check it with `pnpm analyze fixtures/source/sample-next-shop fixtures/lighthouse/simulated-lighthouse-12-mobile.json --ai`. The output should start with an "AI summary:" line, not "AI: … request failed". Gemini (`AI_PROVIDER=gemini`, key from <https://aistudio.google.com/apikey>) is wired up but not yet verified live.
+   > Groq's and Gemini's free tiers may use prompts to improve Google's models. With AI on, the findings sent to Gemini include **file paths, line numbers and one-line code snippets** (never whole files). Check that this is acceptable for the project you demo. If not, leave AI off: the core value doesn't depend on it.
 2. **Start everything:**
    ```bash
    pnpm install && pnpm build:extension
@@ -68,8 +76,9 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 | 4:00 | **Issues** tab: open the top code-linked finding (blue file chip) | "Lighthouse said the LCP element is this image. The tool found the JSX line that renders it." Open the file in your editor at that line. |
 | 6:00 | Open a **potential** finding (e.g. a heavy library or a `useEffect` issue) | "Static findings are labelled *potential* and capped at medium. It never claims more than the evidence shows." Expand "Why this severity". |
 | 7:30 | **Plan** tab | "One ordered plan: what to fix first and why." |
-| 8:30 | *(If AI is on)* open the AI explanation inside a finding | "AI answers are validated: unknown findings, invented numbers or 'confirmed' claims about unverified issues are rejected and retried." |
-| 9:30 | Wrap up | The rollout plan below. |
+| 8:00 | **New: Ask AI** bar at the top of the dashboard: pick ChatGPT or Claude | "No key and no server cost. The report opens in the developer's own AI tool, prefilled. It holds the same redacted findings, and the prompt keeps the AI to the measured numbers." Show **Copy prompt** and **Download .md** for the full report. |
+| 9:00 | *(If AI is on)* open the AI explanation inside a finding | "Now verified against a real model. AI answers are validated: unknown findings, invented numbers or 'confirmed' claims about unverified issues are rejected and retried." |
+| 10:00 | Wrap up | The rollout plan below. |
 
 **Tip:** if the company project has *few* findings, that's a good story too. Show that the tool doesn't invent problems, then show the fixture project (`fixtures/source/sample-next-shop` with `fixtures/lighthouse/simulated-lighthouse-12-mobile.json`, clearly labelled simulated) to demonstrate what it catches.
 
@@ -93,7 +102,7 @@ Every finding carries its evidence and the exact rule behind its severity. Stati
 - static skeleton lists are not flagged
 
 **"What does AI cost?"**
-- Nothing on the Gemini free tier or with a local Ollama model.
+- Nothing with **Ask AI** (it uses the developer's own ChatGPT/Claude account), on the Groq or Gemini free tiers, or with a local Ollama model.
 - AI is optional; all findings come from the rules engine.
 
 **"Does it work on our other projects?"**
@@ -103,7 +112,7 @@ Any React or Next.js project (App or Pages Router; Vite and CRA apps too). No se
 
 ## Rollout proposal (closing slide)
 
-1. **Now:** developers run it on their own project before a release (extension or `pnpm analyze`).
+1. **Now:** developers run it on their own project before a release (extension or `pnpm analyze`), and use **Ask AI** to discuss the report in their own AI tool.
 2. **Next (2–3 weeks):**
    - a CI check on every pull request that comments new findings (`pnpm analyze` in GitHub Actions)
    - bundle-stats analysis (exact KB per dependency)
@@ -115,6 +124,7 @@ Any React or Next.js project (App or Pages Router; Vite and CRA apps too). No se
 
 ## Honest limitations (say them before someone else does)
 
+- **Ask AI** answers stay in the external tool. They are not validated or brought back into the report; that needs the server-side provider.
 - Static findings are *potential* until runtime data confirms them.
 - Lighthouse is a lab test, so field (real-user) data can differ.
 - The heavy-library list is curated, so a library not on the list won't be flagged. Bundle-stats support (planned) will measure real sizes.

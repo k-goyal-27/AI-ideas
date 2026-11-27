@@ -82,7 +82,7 @@ AI is **off by default** (`AI_PROVIDER=none`): you get rule-based findings only.
 |---|---|---|
 | **Ollama** (local, private) | Free | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=http://localhost:11434/v1` `AI_MODEL=qwen2.5-coder:7b` |
 | LM Studio (local) | Free | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=http://localhost:1234/v1` `AI_MODEL=<loaded model>` |
-| Groq | Free tier | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=https://api.groq.com/openai/v1` `AI_MODEL=llama-3.3-70b-versatile` `AI_API_KEY=…` |
+| Groq | Free tier | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=https://api.groq.com/openai/v1` `AI_MODEL=openai/gpt-oss-120b` `AI_API_KEY=…` |
 | OpenRouter | `:free` models | `AI_PROVIDER=openai-compatible` `AI_BASE_URL=https://openrouter.ai/api/v1` `AI_MODEL=<model>:free` `AI_API_KEY=…` |
 | Google Gemini | Free tier | `AI_PROVIDER=gemini` `GEMINI_API_KEY=…` `GEMINI_MODEL=gemini-2.5-flash` |
 
