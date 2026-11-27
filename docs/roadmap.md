@@ -58,7 +58,8 @@
 
 ## Phase 2: remaining adapters
 
-- [ ] **HAR follow-ups**: link duplicate API calls to the `useEffect` that fetches them in source; caching-header checks; a full public-suffix list for site detection
+- [x] **HAR ↔ source code**: repeated and slow API calls point at the `fetch()`/axios/SWR line that makes them, with a likely cause from the effect's dependencies; "Data is fetched on the client inside useEffect" becomes *confirmed* when the HAR contains the request
+- [ ] **HAR follow-ups**: API client wrappers (`api.get("/x")`, followed through imports); caching-header checks; a full public-suffix list for site detection
 - [ ] **Webpack stats**:
   - Chunk and initial-chunk sizes, largest modules, duplicate packages
   - Pluggable parsers for Vite/Rollup (`rollup-plugin-visualizer`) and the Next.js build manifest

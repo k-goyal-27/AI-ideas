@@ -1,17 +1,25 @@
-import type { NetworkMetrics, NetworkRequest } from "@afi/shared-types";
+import type { NetworkMetrics, NetworkRequest, SourceApiCall, SourceCodeAnalysis } from "@afi/shared-types";
 import { describe, expect, it } from "vitest";
-import { NetworkAnalyzer } from "../src/index.js";
+import { createDefaultAnalysisEngine, NetworkAnalyzer } from "../src/index.js";
 import { dataWith } from "./helpers.js";
 
 let n = 0;
 function req(r: Partial<NetworkRequest>): NetworkRequest {
   return { index: n++, url: "https://a.test/x", method: "GET", status: 200, isDocument: false, failed: false, ...r };
 }
-function run(requests: NetworkRequest[], extra: Partial<NetworkMetrics> = {}) {
+function run(requests: NetworkRequest[], extra: Partial<NetworkMetrics> = {}, apiCalls: SourceApiCall[] = []) {
   const data = dataWith();
+  if (apiCalls.length) data.sourceCode = [source(apiCalls)];
   data.network = [{ fileId: "h", requestCount: requests.length, requests, repeatedRequests: [], ...extra }];
   return new NetworkAnalyzer().analyze(data);
 }
+function source(apiCalls: SourceApiCall[]): SourceCodeAnalysis {
+  return { fileId: "src", framework: "nextjs", filesAnalyzed: 1, filesSkipped: 0, parseErrors: [], dependencies: {}, heavyImports: [], images: [], scripts: [], patterns: [], apiCalls, config: {} };
+}
+const call = (over: Partial<SourceApiCall>): SourceApiCall => ({
+  file: "app/page.tsx", line: 17, component: "HomePage", snippet: 'await fetch("/api/products");', method: "GET",
+  urlPattern: "/api/products", dynamic: false, relative: false, inEffect: true, effectDeps: "empty", runtime: "client", usedBy: [], viaQueryCache: false, ...over,
+});
 const ids = (fs: { id: string }[]) => fs.map((f) => f.id);
 
 describe("NetworkAnalyzer", () => {
@@ -57,3 +65,69 @@ describe("NetworkAnalyzer", () => {
     expect(ids(run([req({ resourceType: "image", transferSizeBytes: 4e6 })], { totalTransferBytes: 4e6 }))).toEqual(["har-page-weight-h"]);
   });
 });
+
+describe("NetworkAnalyzer with source code", () => {
+  const repeated = { repeatedRequests: [{ method: "GET", url: "https://shop.test/api/products?[REDACTED]", count: 3, resourceType: "fetch", indexes: [1, 2, 3] }] };
+
+  it("points a repeated API call at the line that makes it, with a likely cause", () => {
+    const [f] = run([], repeated, [call({})]);
+    expect(f!.title).toBe("/api/products is fetched 3 times in one page load (HomePage)");
+    expect(f!.evidence).toContain('app/page.tsx:17 (HomePage) → await fetch("/api/products");');
+    expect(f!.evidence.join(" ")).toContain("mounted 3 times");
+    expect(f!.evidenceRefs).toContainEqual({ fileId: "src", source: "source-code", path: "app/page.tsx:17" });
+    expect(f!.severity).toBe("medium");
+  });
+
+  it("explains repeats from several components and from effects without dependencies", () => {
+    const many = run([], repeated, [call({}), call({ file: "components/Grid.tsx", line: 4, component: "Grid" })])[0]!;
+    expect(many.evidence.join(" ")).toContain("2 components call this endpoint separately");
+    const noDeps = run([], repeated, [call({ effectDeps: "none" })])[0]!;
+    expect(noDeps.evidence.join(" ")).toContain("no dependency array");
+  });
+
+  it("ignores other methods, other paths and third-party requests; template URLs match by prefix", () => {
+    expect(run([], repeated, [call({ method: "POST" })])[0]!.evidenceRefs.some((r) => r.source === "source-code")).toBe(false);
+    expect(run([], repeated, [call({ urlPattern: "/api/product" })])[0]!.evidenceRefs.some((r) => r.source === "source-code")).toBe(false);
+    const slow = run([req({ resourceType: "fetch", totalMs: 1500, url: "https://shop.test/api/users/42" })], {}, [call({ urlPattern: "/api/users/*", dynamic: true, line: 9 })]);
+    expect(slow[0]!.evidence).toContain('app/page.tsx:9 (HomePage) → await fetch("/api/products");');
+    const third = run([req({ resourceType: "fetch", totalMs: 1500, thirdParty: true, url: "https://other.test/api/products" })], {}, [call({})]);
+    expect(third.find((f) => f.id === "har-slow-api-h")).toBeUndefined();
+  });
+
+  it("adds no code locations without source code", () => {
+    const [f] = run([], repeated);
+    expect(f!.title).toBe("/api/products is fetched 3 times in one page load");
+    expect(f!.evidence).toEqual(["GET https://shop.test/api/products?[REDACTED] requested 3 times."]);
+  });
+});
+
+describe("an API on another host than the page", () => {
+  it("is recognised from the source and its requests count as the app's own", () => {
+    const reviews = call({ file: "src/service/reviews.ts", line: 4, component: undefined, function: "getReviews", urlPattern: "google/reviews", relative: true, inEffect: false, effectDeps: undefined,
+      usedBy: [{ file: "src/components/Footer.tsx", line: 9, component: "Footer" }], viaQueryCache: true });
+    const data = dataWith();
+    data.sourceCode = [source([reviews])];
+    data.network = [{
+      fileId: "h", firstPartySite: "localhost", requestCount: 2, repeatedRequests: [],
+      requests: [
+        req({ resourceType: "xhr", totalMs: 2100, thirdParty: true, url: "https://api.shop.test/api/v1/google/reviews?[REDACTED]" }),
+        req({ resourceType: "xhr", totalMs: 2100, thirdParty: true, url: "https://www.youtube.com/api/v1/google/reviews" , method: "POST" }),
+      ],
+    }];
+    const findings = createDefaultAnalysisEngine().run(data).findings;
+    expect(data.network[0]!.apiHosts).toEqual(["api.shop.test"]);
+    expect(data.network[0]!.requests.map((r) => r.thirdParty)).toEqual([false, true]);
+    const slow = findings.find((f) => f.id === "har-slow-api-h")!;
+    expect(slow.evidence).toContain("src/components/Footer.tsx:9 (Footer)");
+    expect(slow.evidence.join(" ")).toContain("getReviews() is used by this component (through a React Query/SWR hook)");
+  });
+
+  it("is not claimed from a single generic word", () => {
+    const data = dataWith();
+    data.sourceCode = [source([call({ urlPattern: "search", relative: true })])];
+    data.network = [{ fileId: "h", requestCount: 1, repeatedRequests: [], requests: [req({ resourceType: "xhr", thirdParty: true, url: "https://other.test/search" })] }];
+    createDefaultAnalysisEngine().run(data);
+    expect(data.network[0]!.apiHosts).toBeUndefined();
+  });
+});
+

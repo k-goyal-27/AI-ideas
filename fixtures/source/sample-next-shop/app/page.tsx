@@ -6,6 +6,7 @@ import { Hero } from "../components/Hero";
 import { ProductGrid } from "../components/ProductGrid";
 import { SalesChart } from "../components/SalesChart";
 import { Promo } from "../components/Promo";
+import { Recommendations } from "../components/Recommendations";
 
 const LazyChart = dynamic(() => import("../components/LazyChart"), { ssr: false });
 
@@ -27,6 +28,7 @@ export default function HomePage() {
       <ProductGrid products={products} />
       <SalesChart />
       <LazyChart />
+      <Recommendations userId="42" />
     </main>
   );
 }

@@ -92,7 +92,7 @@ test("links Lighthouse problems to exact source locations from a project folder"
   await page.getByTestId("folder-input").setInputFiles(SOURCE_DIR);
   await expect(page.getByText("sample-next-shop/")).toBeVisible();
   // node_modules, .env, public/ and test files are skipped before anything is read
-  await expect(page.getByText(/12 source files .* skipped 2 folders/)).toBeVisible();
+  await expect(page.getByText(/13 source files .* skipped 2 folders/)).toBeVisible();
 
   await page.getByTestId("file-input").setInputFiles(FIXTURE);
   await page.getByRole("button", { name: /Analyze 2 file/ }).click();
@@ -117,6 +117,27 @@ test("links Lighthouse problems to exact source locations from a project folder"
   await page.screenshot({ path: "test-results/source-plan.png", fullPage: true });
   await page.getByRole("tab", { name: "Metrics" }).click();
   await expect(page.getByText("Next.js (app router)")).toBeVisible();
+});
+
+test("links repeated and slow API calls in a HAR to the fetch() lines", async () => {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/index.html`);
+  await expect(page.getByText("API connected")).toBeVisible();
+
+  await page.getByTestId("folder-input").setInputFiles(SOURCE_DIR);
+  await expect(page.getByText("sample-next-shop/")).toBeVisible();
+  await page.getByTestId("file-input").setInputFiles([FIXTURE, HAR]);
+  await page.getByRole("button", { name: /Analyze 3 file/ }).click();
+
+  const codeFindings = page.getByTestId("code-findings");
+  await expect(codeFindings.getByText("📄 app/page.tsx:18").first()).toBeVisible();
+  await expect(codeFindings.getByText("📄 components/Recommendations.tsx:10").first()).toBeVisible();
+  await page.getByRole("tab", { name: /Issues/ }).click();
+  const duplicate = page.getByRole("button", { name: /\/api\/products is fetched 3 times in one page load \(HomePage\)/ });
+  await expect(duplicate).toBeVisible();
+  await duplicate.click();
+  await expect(page.getByText(/Likely cause: the useEffect in HomePage runs once per mount/)).toBeVisible();
+  await page.screenshot({ path: "test-results/har-code-links.png", fullPage: true });
 });
 
 test("rejects unsupported files before upload", async () => {

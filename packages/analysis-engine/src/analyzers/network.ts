@@ -1,6 +1,7 @@
-import type { NetworkMetrics, NetworkRequest, NormalizedPerformanceData, PerformanceFinding, Severity } from "@afi/shared-types";
+import type { EvidenceRef, NetworkMetrics, NetworkRequest, NormalizedPerformanceData, PerformanceFinding, Severity, SourceCodeAnalysis } from "@afi/shared-types";
 import type { Analyzer } from "../core/analyzer.js";
 import { NETWORK_THRESHOLDS as T } from "../rules/thresholds.js";
+import { callSiteLines, callSitesFor, likelyRepeatCause, requestPath, type CallSite } from "../rules/api-match.js";
 import { formatBytes, formatMs } from "../utils/format.js";
 
 /** A HAR is a single recording on one machine and network, so timings vary between runs. */
@@ -20,9 +21,9 @@ export class NetworkAnalyzer implements Analyzer {
   analyze(data: NormalizedPerformanceData): PerformanceFinding[] {
     return data.network.flatMap((har) => [
       ...slowDocument(har),
-      ...duplicateRequests(har),
+      ...duplicateRequests(har, data.sourceCode),
       ...thirdPartyActivity(har),
-      ...slowApiCalls(har),
+      ...slowApiCalls(har, data.sourceCode),
       ...heavyScripts(har),
       ...heavyPage(har),
       ...failedRequests(har),
@@ -55,7 +56,7 @@ function slowDocument(har: NetworkMetrics): PerformanceFinding[] {
   ];
 }
 
-function duplicateRequests(har: NetworkMetrics): PerformanceFinding[] {
+function duplicateRequests(har: NetworkMetrics, sources: SourceCodeAnalysis[]): PerformanceFinding[] {
   // Third-party repeats (analytics beacons, video embeds) are not the app's own calls: see thirdPartyActivity.
   const own = har.repeatedRequests.filter((r) => r.thirdParty !== true);
   const api = own.filter((r) => r.resourceType && API_TYPES.has(r.resourceType));
@@ -63,18 +64,31 @@ function duplicateRequests(har: NetworkMetrics): PerformanceFinding[] {
   const out: PerformanceFinding[] = [];
   if (api.length) {
     const extra = api.reduce((n, r) => n + r.count - 1, 0);
+    const linked = api.slice(0, MAX_ITEMS).map((r) => ({ r, sites: callSitesFor(r, sources) }));
+    const sites = linked.flatMap((l) => l.sites);
+    const single = api.length === 1 ? linked[0]! : undefined;
+    const singleComponent = single?.sites.length === 1 ? (single.sites[0]!.component ?? single.sites[0]!.function) : undefined;
     out.push(
       finding(har, {
         id: "duplicate-api",
-        title: `${api.length} API request(s) are fetched more than once (${extra} extra call(s))`,
+        title: single
+          ? `${requestPath(single.r.url) ?? single.r.url} is fetched ${single.r.count} times in one page load${singleComponent ? ` (${singleComponent})` : ""}`
+          : `${api.length} API request(s) are fetched more than once (${extra} extra call(s))`,
         category: "network",
         severity: "medium",
         rationale: `Rule: an identical fetch/xhr request to the page's own site${har.firstPartySite ? ` (${har.firstPartySite})` : ""} (same method and full URL) made 2+ times in one recording is medium. Third-party repeats are reported separately.`,
         description: "The same API call with the same URL and query was made several times during one page load. This usually means a component refetches on every render, or several components fetch the same data without a shared cache.",
-        evidence: api.slice(0, MAX_ITEMS).map((r) => `${r.method} ${r.url} requested ${r.count} times.`),
+        evidence: linked.flatMap(({ r, sites: s }) => [
+          `${r.method} ${r.url} requested ${r.count} times.`,
+          ...codeEvidence(s),
+          ...(s.length ? [likelyRepeatCause(s, r.count)] : []),
+        ]),
         requests: api.flatMap((r) => r.indexes.slice(0, 1).map((index) => ({ index, url: r.url }))),
+        sites,
         impact: "Extra round trips compete with critical resources, load the backend, and can cause re-renders when each response arrives.",
-        recommendation: "Check the useEffect that fetches this data (missing or unstable dependencies), lift the fetch to a parent or the server, or use a caching library (SWR, TanStack Query) so components share one request.",
+        recommendation: sites.length
+          ? `Fix the call site${sites.length > 1 ? "s" : ""} shown above: give the effect correct, stable dependencies, stop the component from remounting, or use a caching library (SWR, TanStack Query) so components share one request. Lifting the fetch to the server removes it from the page load entirely.`
+          : "Check the useEffect that fetches this data (missing or unstable dependencies), lift the fetch to a parent or the server, or use a caching library (SWR, TanStack Query) so components share one request.",
         fix: `import useSWR from "swr";\nconst { data } = useSWR("/api/products", fetcher); // deduplicated across components`,
       }),
     );
@@ -143,11 +157,13 @@ function hostOf(url: string): string {
   }
 }
 
-function slowApiCalls(har: NetworkMetrics): PerformanceFinding[] {
+function slowApiCalls(har: NetworkMetrics, sources: SourceCodeAnalysis[]): PerformanceFinding[] {
   const slow = har.requests
     .filter((r) => r.thirdParty !== true && r.resourceType && API_TYPES.has(r.resourceType) && (r.totalMs ?? 0) > T.slowApiMs)
     .sort((a, b) => (b.totalMs ?? 0) - (a.totalMs ?? 0));
   if (!slow.length) return [];
+  const linked = slow.slice(0, MAX_ITEMS).map((r) => ({ r, sites: callSitesFor(r, sources) }));
+  const sites = linked.flatMap((l) => l.sites);
   return [
     finding(har, {
       id: "slow-api",
@@ -156,8 +172,13 @@ function slowApiCalls(har: NetworkMetrics): PerformanceFinding[] {
       severity: "medium",
       rationale: `Rule: fetch/xhr requests taking longer than ${formatMs(T.slowApiMs)} in the recording are medium.`,
       description: "These API calls took more than a second. If the page waits for them before showing content, users see spinners or empty sections.",
-      evidence: slow.slice(0, MAX_ITEMS).map((r) => `${r.method} ${r.url} → ${r.status}: ${formatMs(r.totalMs!)}${r.waitMs !== undefined ? ` (server wait ${formatMs(r.waitMs)})` : ""}.`),
+      evidence: linked.flatMap(({ r, sites: s }) => [
+        `${r.method} ${r.url} → ${r.status}: ${formatMs(r.totalMs!)}${r.waitMs !== undefined ? ` (server wait ${formatMs(r.waitMs)})` : ""}.`,
+        ...codeEvidence(s),
+        ...(s.some((x) => x.inEffect) ? [`Requested from a client-side effect, so it starts only after the JavaScript has loaded and the component has rendered${r.startedAtMs !== undefined ? ` (started ${formatMs(r.startedAtMs)} into the recording)` : ""}.`] : []),
+      ]),
       requests: slow.slice(0, MAX_ITEMS),
+      sites,
       impact: "Content that depends on these calls appears late, and long waits on the main data can delay LCP when it is rendered client-side.",
       recommendation: "Speed up or cache the endpoint, start the request earlier (on the server, or in parallel instead of in sequence), and render a useful skeleton meanwhile.",
     }),
@@ -235,15 +256,24 @@ interface FindingInput {
   description: string;
   evidence: string[];
   requests: Pick<NetworkRequest, "index" | "url">[];
+  /** Source lines that make these requests (when a project folder was uploaded too). */
+  sites?: CallSite[];
   impact: string;
   recommendation: string;
   fix?: string;
 }
 
 function finding(har: NetworkMetrics, f: FindingInput): PerformanceFinding {
-  const refs = f.requests.length
+  const refs: EvidenceRef[] = f.requests.length
     ? f.requests.slice(0, MAX_ITEMS).map((r) => ({ fileId: har.fileId, source: "har" as const, path: `log.entries[${r.index}]`, resource: r.url }))
     : [{ fileId: har.fileId, source: "har" as const, path: "log.entries" }];
+  const seen = new Set<string>();
+  for (const s of f.sites ?? []) {
+    const path = `${s.file}:${s.line}`;
+    if (seen.has(path) || seen.size >= MAX_ITEMS) continue;
+    seen.add(path);
+    refs.push({ fileId: s.fileId, source: "source-code" as const, path });
+  }
   return {
     id: `har-${f.id}-${har.fileId}`,
     title: f.title,
@@ -261,4 +291,13 @@ function finding(har: NetworkMetrics, f: FindingInput): PerformanceFinding {
     dedupeKey: `har:${f.id}:${har.fileId}`,
     analyzerId: "network",
   };
+}
+
+/** Code locations for a request: each distinct call site, then the components that use it. */
+function codeEvidence(sites: CallSite[]): string[] {
+  const seen = new Set<string>();
+  return sites
+    .filter((s) => !seen.has(`${s.file}:${s.line}`) && seen.add(`${s.file}:${s.line}`))
+    .slice(0, 2)
+    .flatMap((s) => callSiteLines(s));
 }

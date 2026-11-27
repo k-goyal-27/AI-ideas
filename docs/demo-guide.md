@@ -9,7 +9,8 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 1. **Ask AI, with no API key.** One click opens the report in ChatGPT, Claude, Perplexity, Gemini or Copilot, under the developer's own account. The prompt carries the same redacted findings and guardrails a server-side provider gets.
 2. **Live AI explanations, verified against a real model** (Groq `openai/gpt-oss-120b`). Last week this was only unit-tested with a mocked API.
 3. **Network analysis from a HAR file.** Export the Network panel and drop it in. The tool finds slow server responses, API calls made several times in one page load, slow API calls, oversized scripts and failed requests. Headers, cookies and response bodies are never kept in the report or sent to AI; the file is processed in memory on our API and discarded.
-4. **Code locations for Lighthouse opportunities.** More Lighthouse items now link to the component and line that cause them.
+4. **Network requests linked to code.** With a project folder and a HAR, "`/api/products` is fetched 3 times" now points at `app/page.tsx:18 (HomePage)` and says why (an effect that runs once per mount, so the component mounted 3 times). Slow API calls show the `fetch()` that makes them, and "fetch in useEffect" goes from *potential* to *confirmed* with measured timings. It follows real-world code too: axios instances (`request({ url: "google/reviews" })`), `${BASE_URL}` templates, and wrapper functions and React Query hooks up to the components that use them. An API on another domain than the page (localhost → `qa-api…`) is recognised as **your API** from the code, not reported as third-party.
+5. **Code locations for Lighthouse opportunities.** More Lighthouse items now link to the component and line that cause them.
 
 ## The one-line pitch
 
@@ -77,7 +78,7 @@ A 10–12 minute live demo for the team, run on a real company React/Next.js pro
 | 3:00 | **Overview** tab | Score, framework detected from package.json, counts by severity. |
 | 4:00 | **Issues** tab: open the top code-linked finding (blue file chip) | "Lighthouse said the LCP element is this image. The tool found the JSX line that renders it." Open the file in your editor at that line. |
 | 6:00 | Open a **potential** finding (e.g. a heavy library or a `useEffect` issue) | "Static findings are labelled *potential* and capped at medium. It never claims more than the evidence shows." Expand "Why this severity". |
-| 7:00 | **New: Metrics → Network (HAR)** card, then the duplicate-API finding in Issues | "Lighthouse can't tell you that `/api/products` is called three times per page load. The HAR can, and the source analysis points at the `useEffect` that likely does it." |
+| 7:00 | **New: Metrics → Network (HAR)** card, then the duplicate-API finding in Issues (blue `app/page.tsx:18` chip) | "Lighthouse can't tell you that `/api/products` is called three times per page load. The HAR can, and now the tool points at the exact `fetch()` line and the likely cause." Open the line in the editor. Then show "fetch in useEffect": it was *potential* last week, now it's *confirmed* by the recording. |
 | 7:30 | **Plan** tab | "One ordered plan: what to fix first and why." |
 | 8:00 | **New: Ask AI** bar at the top of the dashboard: pick ChatGPT or Claude | "No key and no server cost. The report opens in the developer's own AI tool, prefilled. It holds the same redacted findings, and the prompt keeps the AI to the measured numbers." Show **Copy prompt** and **Download .md** for the full report. |
 | 9:00 | *(If AI is on)* open the AI explanation inside a finding | "Now verified against a real model. AI answers are validated: unknown findings, invented numbers or 'confirmed' claims about unverified issues are rejected and retried." |

@@ -17,6 +17,7 @@ function source(over: Partial<SourceCodeAnalysis> = {}): SourceCodeAnalysis {
     images: [],
     scripts: [],
     patterns: [],
+    apiCalls: [],
     config: {},
     ...over,
   };
@@ -118,3 +119,30 @@ describe("SourceCodeAnalyzer", () => {
     expect(ids.indexOf("src-lcp-image-f0")).toBeLessThan(ids.indexOf("cwv-lcp-f0"));
   });
 });
+
+describe("client-fetch-in-effect with a HAR", () => {
+  const effect = { file: "app/page.tsx", line: 15, component: "HomePage", ruleId: "client-fetch-in-effect", message: "Data is fetched in useEffect on the client." };
+  const apiCall = { file: "app/page.tsx", line: 17, component: "HomePage", method: "GET", urlPattern: "/api/products", dynamic: false, inEffect: true, effectDeps: "empty" as const, runtime: "client" as const, relative: false, usedBy: [], viaQueryCache: false };
+  const run = (url: string) => {
+    const data = dataWith();
+    data.sourceCode = [source({ patterns: [effect], apiCalls: [apiCall] })];
+    data.network = [{
+      fileId: "h", requestCount: 1, repeatedRequests: [],
+      requests: [{ index: 4, url, method: "GET", status: 200, resourceType: "fetch", startedAtMs: 2100, totalMs: 380, isDocument: false, failed: false }],
+    }];
+    return new SourceCodeAnalyzer().analyze(data).find((f) => f.id.startsWith("src-client-fetch-in-effect"))!;
+  };
+
+  it("is confirmed when the recording contains the request", () => {
+    const f = run("https://shop.test/api/products?[REDACTED]");
+    expect(f.status).toBe("confirmed");
+    expect(f.evidence.join(" ")).toContain("Measured in HAR: GET /api/products started 2.1 s into the page load and took 380 ms");
+    expect(f.evidenceRefs).toContainEqual({ fileId: "h", source: "har", path: "log.entries[4]", resource: "https://shop.test/api/products?[REDACTED]" });
+    expect(f.severity).toBe("medium");
+  });
+
+  it("stays potential when no recorded request matches", () => {
+    expect(run("https://shop.test/api/other").status).toBe("potential");
+  });
+});
+

@@ -146,6 +146,11 @@ function NetworkCard({ har }: { har: NetworkMetrics }) {
             Your site: {har.firstPartySite}{har.firstPartySource === "most-requests" ? " (guessed)" : ""}
           </Chip>
         )}
+        {har.apiHosts?.map((host) => (
+          <Chip key={host} tone="accent" title="Your code calls these paths, so requests to this host count as your API, not third-party.">
+            Your API: {host}
+          </Chip>
+        ))}
       </div>
       {ttfb === undefined && (
         <p className="mt-2 text-[11px] text-sev-medium">

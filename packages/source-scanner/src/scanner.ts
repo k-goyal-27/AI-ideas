@@ -5,6 +5,7 @@ import type {
   SourceImport,
   SourcePattern,
   SourceScript,
+  SourceLocation,
 } from "@afi/shared-types";
 import ts from "typescript";
 import { lookupHeavy, packageNameOf } from "@afi/shared-types";
@@ -42,6 +43,7 @@ export function scanSource(files: SourceFileInput[], options: { skippedCount?: n
     images: [],
     scripts: [],
     patterns: [],
+    apiCalls: [],
     config: {},
   };
 
@@ -86,7 +88,122 @@ export function scanSource(files: SourceFileInput[], options: { skippedCount?: n
     if (lazyFiles.has(imp.file)) imp.importerLoadedLazily = true;
     if (imp.runtime === "unknown" && clientFiles.has(imp.file)) imp.runtime = "client";
   }
+  for (const call of result.apiCalls) {
+    if (call.runtime === "unknown" && clientFiles.has(call.file)) call.runtime = "client";
+  }
+  // Calls in route handlers and server components are server-to-server, not browser requests in a HAR.
+  result.apiCalls = result.apiCalls.filter((c) => c.runtime !== "server");
+  resolveUsedBy(result, scans);
   return result;
+}
+
+// ------------------------------------------------------------------ API call chains
+
+const QUERY_HOOKS = /^(?:useQuery|useSuspenseQuery|useInfiniteQuery|useQueries|usePrefetchQuery|useSWR|useSWRImmutable|useSWRInfinite)$/;
+const MAX_CHAIN_DEPTH = 4;
+const MAX_USED_BY = 6;
+
+interface Reference {
+  location: SourceLocation;
+  /** Named function that contains the reference (a component, hook or another wrapper). */
+  enclosing?: string;
+  inQueryHook: boolean;
+}
+
+/**
+ * Follows wrapper functions and hooks up to the components that trigger each API call:
+ * `request({ url })` in getReviews ← fetchReviewsData ← useReviewsData ← Footer, FooterBanner.
+ * Only references to the same name in its own file, or in files that import that name, are followed.
+ */
+function resolveUsedBy(result: ScanResult, scans: Map<string, FileScan>): void {
+  const memo = new Map<string, Reference[]>();
+  for (const call of result.apiCalls) {
+    if (!call.function || /^[A-Z]/.test(call.function)) continue; // already inside a component
+    const usedBy: SourceLocation[] = [];
+    const seen = new Set<string>();
+    let viaQueryCache = false;
+    let frontier = [{ name: call.function, file: call.file }];
+    for (let depth = 0; depth < MAX_CHAIN_DEPTH && frontier.length > 0; depth++) {
+      const next: { name: string; file: string }[] = [];
+      for (const fn of frontier) {
+        const key = `${fn.file}#${fn.name}`;
+        if (!memo.has(key)) memo.set(key, referencesTo(fn.name, fn.file, scans));
+        for (const ref of memo.get(key)!) {
+          const at = `${ref.location.file}:${ref.location.line}`;
+          if (seen.has(at)) continue;
+          seen.add(at);
+          if (ref.inQueryHook) viaQueryCache = true;
+          if (ref.enclosing && /^[A-Z]/.test(ref.enclosing)) usedBy.push(ref.location);
+          else if (ref.enclosing && ref.enclosing !== fn.name) next.push({ name: ref.enclosing, file: ref.location.file });
+        }
+      }
+      frontier = next;
+    }
+    call.usedBy = usedBy.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line).slice(0, MAX_USED_BY);
+    call.viaQueryCache = viaQueryCache;
+  }
+}
+
+function referencesTo(name: string, declaredIn: string, scans: Map<string, FileScan>): Reference[] {
+  const refs: Reference[] = [];
+  const word = new RegExp(`\\b${name.replace(/[$]/g, "\\$")}\\b`);
+  for (const [path, scan] of scans) {
+    if (!word.test(scan.sf.text)) continue;
+    if (path !== declaredIn && !importsName(scan.sf, name)) continue;
+    if (scan.runtime === "server") continue; // route handlers and server-only code never run in the browser
+    const visit = (node: ts.Node): void => {
+      if (refs.length >= 50) return;
+      if (ts.isIdentifier(node) && node.text === name && isReference(node)) {
+        refs.push({
+          location: locIn(path, scan, node),
+          enclosing: enclosingFunctionName(node),
+          inQueryHook: insideQueryHook(node),
+        });
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(scan.sf);
+  }
+  return refs;
+}
+
+function importsName(sf: ts.SourceFile, name: string): boolean {
+  return sf.statements.some((st) => {
+    if (!ts.isImportDeclaration(st) || !st.importClause || !ts.isStringLiteral(st.moduleSpecifier) || packageNameOf(st.moduleSpecifier.text)) return false;
+    const clause = st.importClause;
+    if (clause.name?.text === name) return true;
+    return !!clause.namedBindings && ts.isNamedImports(clause.namedBindings) && clause.namedBindings.elements.some((e) => e.name.text === name);
+  });
+}
+
+/** True when the identifier uses the name, rather than declaring, importing or exporting it. */
+function isReference(id: ts.Identifier): boolean {
+  const p = id.parent;
+  if ((ts.isVariableDeclaration(p) || ts.isFunctionDeclaration(p) || ts.isParameter(p) || ts.isMethodDeclaration(p)) && p.name === id) return false;
+  if (ts.isImportSpecifier(p) || ts.isImportClause(p) || ts.isExportSpecifier(p) || ts.isNamespaceImport(p)) return false;
+  if (ts.isPropertyAccessExpression(p) && p.name === id) return false;
+  if ((ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p)) && p.name === id) return false;
+  return true;
+}
+
+function insideQueryHook(node: ts.Node): boolean {
+  let current: ts.Node | undefined = node.parent;
+  while (current && !ts.isSourceFile(current)) {
+    if (ts.isCallExpression(current) && QUERY_HOOKS.test(calleeName(current.expression) ?? "")) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function locIn(path: string, scan: FileScan, node: ts.Node): SourceLocation {
+  const { line } = scan.sf.getLineAndCharacterOfPosition(node.getStart(scan.sf));
+  const text = (scan.lines[line] ?? "").trim();
+  return {
+    file: path,
+    line: line + 1,
+    component: enclosingComponent(node),
+    snippet: text.length > SNIPPET_MAX ? `${text.slice(0, SNIPPET_MAX - 1)}…` : text || undefined,
+  };
 }
 
 const RESOLVE_SUFFIXES = ["", ".tsx", ".ts", ".jsx", ".js", ".mjs", "/index.tsx", "/index.ts", "/index.jsx", "/index.js"];
@@ -230,6 +347,8 @@ interface FileContext {
 }
 
 interface FileScan {
+  sf: ts.SourceFile;
+  lines: string[];
   runtime: SourceImport["runtime"];
   dynamicImports: string[];
   staticImports: string[];
@@ -268,7 +387,7 @@ function scanFile(file: SourceFileInput, result: ScanResult, framework: Framewor
   };
   collect(sf);
   visit(sf);
-  return { runtime: ctx.runtime, dynamicImports: ctx.dynamicLocalImports, staticImports: ctx.staticLocalImports };
+  return { sf, lines: ctx.lines, runtime: ctx.runtime, dynamicImports: ctx.dynamicLocalImports, staticImports: ctx.staticLocalImports };
 }
 
 const SERVER_PATH = /(?:^|\/)(?:pages\/api\/|server-only\/|app\/(?:.*\/)?route\.[cm]?[jt]sx?$|middleware\.[cm]?[jt]s$|instrumentation\.[cm]?[jt]s$|scripts\/|tools\/|bin\/|server\/|prisma\/|[^/]+\.config\.[cm]?[jt]s$|[^/]+\.server\.[cm]?[jt]sx?$)/;
@@ -344,6 +463,185 @@ function handleCall(ctx: FileContext, node: ts.CallExpression): void {
 
   const callee = calleeName(node.expression);
   if (callee === "useEffect" || callee === "useLayoutEffect") checkEffect(ctx, node, callee);
+  collectApiCall(ctx, node);
+}
+
+const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete", "head", "options"]);
+/** `fetch`, `$fetch` (ofetch/Nuxt), `ky`, `axios` called directly with a URL. */
+const DIRECT_CLIENTS = new Set(["fetch", "$fetch", "ky", "axios"]);
+/** Hooks whose first argument is the request URL (SWR's key). */
+const URL_KEY_HOOKS = new Set(["useSWR", "useSWRImmutable"]);
+/** Objects whose `.get/.post(...)` are HTTP calls: axios, ky, and typical client instances (`api`, `http`, `request`, `service`). */
+const CLIENT_OBJECT = /^(?:axios|ky|\w*(?:api|Api|API|http|Http|client|Client|request|Request|service|Service|instance|Instance|fetcher|Fetcher))$/;
+
+/**
+ * Records browser-side HTTP calls whose URL is known statically, so HAR requests can be traced to the
+ * line that makes them. URLs built at runtime (variables only) are skipped rather than guessed.
+ */
+function collectApiCall(ctx: FileContext, node: ts.CallExpression): void {
+  if (ctx.runtime === "server") return;
+  const full = calleeName(node.expression, true);
+  let method: string | undefined;
+  let urlArg: ts.Expression | undefined = node.arguments[0];
+  let options: ts.Expression | undefined = node.arguments[1];
+
+  if (full && (DIRECT_CLIENTS.has(full) || URL_KEY_HOOKS.has(full))) method = "GET";
+  else if (full?.includes(".")) {
+    const [obj, name] = full.split(".");
+    if (obj && name && CLIENT_OBJECT.test(obj) && HTTP_METHODS.has(name)) method = name.toUpperCase();
+  }
+  // axios-style config: request({ url: "products/home", method: "get" }), axios({ url })
+  const config = node.arguments[0];
+  if (!method && config && ts.isObjectLiteralExpression(config) && node.arguments.length === 1) {
+    const url = objectProp(config, "url");
+    if (url) {
+      method = "GET";
+      urlArg = url;
+      options = config;
+    }
+  }
+  if (!method) return;
+
+  const url = staticUrl(urlArg);
+  if (!url) return;
+  method = methodOption(options) ?? method;
+
+  const effect = enclosingEffect(node);
+  ctx.result.apiCalls.push({
+    ...loc(ctx, node),
+    method,
+    urlPattern: url.pattern,
+    dynamic: url.pattern.includes("*"),
+    relative: url.relative,
+    inEffect: effect !== undefined,
+    effectDeps: effect,
+    runtime: ctx.runtime,
+    function: enclosingFunctionName(node),
+    usedBy: [],
+    viaQueryCache: false,
+  });
+}
+
+function objectProp(obj: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+  for (const prop of obj.properties) {
+    if (ts.isPropertyAssignment(prop) && propName(prop.name) === name) return prop.initializer;
+  }
+  return undefined;
+}
+
+type UrlPart = { text: string } | { dynamic: true };
+
+/** Flattens `"a" + x + "b"` and `` `a${x}b` `` into literal and dynamic parts. */
+function urlParts(expr: ts.Expression): UrlPart[] | undefined {
+  if (ts.isParenthesizedExpression(expr)) return urlParts(expr.expression);
+  if (ts.isStringLiteralLike(expr)) return [{ text: expr.text }];
+  if (ts.isTemplateExpression(expr)) {
+    const parts: UrlPart[] = [{ text: expr.head.text }];
+    for (const span of expr.templateSpans) parts.push({ dynamic: true }, { text: span.literal.text });
+    return parts;
+  }
+  if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = urlParts(expr.left) ?? [{ dynamic: true as const }];
+    const right = urlParts(expr.right) ?? [{ dynamic: true as const }];
+    return [...left, ...right];
+  }
+  return undefined;
+}
+
+/**
+ * Turns a URL expression into a path pattern:
+ *   "/api/products?x=1"            → /api/products            (absolute)
+ *   `/api/items/${id}`             → /api/items/*             (absolute)
+ *   "products/home"                → products/home            (relative: axios baseURL)
+ *   `${BASE_URL}/api/v1/carts`     → api/v1/carts             (relative: unknown base)
+ *   "https://x.com/api/a"          → /api/a                   (absolute)
+ * Returns undefined when too little of the URL is static to match reliably.
+ */
+function staticUrl(arg: ts.Expression | undefined): { pattern: string; relative: boolean } | undefined {
+  if (!arg) return undefined;
+  const parts = urlParts(arg);
+  if (!parts) return undefined;
+
+  let relative = false;
+  // A leading dynamic part is a base URL (`${BASE_URL}/x`, `API + "/x"`).
+  if (parts[0] && "dynamic" in parts[0]) {
+    relative = true;
+    parts.shift();
+  } else if (parts[0] && "text" in parts[0] && parts[0].text === "" && parts[1] && "dynamic" in parts[1]) {
+    relative = true;
+    parts.splice(0, 2);
+  }
+
+  let text = "";
+  for (const p of parts) {
+    if ("dynamic" in p) {
+      text += "*";
+      continue;
+    }
+    const cut = p.text.search(/[?#]/);
+    if (cut >= 0) {
+      text += p.text.slice(0, cut);
+      break;
+    }
+    text += p.text;
+  }
+
+  const absolute = /^https?:\/\/[^/]+(\/.*)?$/i.exec(text);
+  if (absolute) {
+    text = absolute[1] ?? "/";
+    relative = false;
+  } else if (/^[a-z]+:/i.test(text) || text.startsWith("//")) {
+    return undefined; // mailto:, data:, protocol-relative to another host
+  }
+  if (!relative && !text.startsWith("/")) relative = true; // "products/home" with an axios baseURL
+  text = text.replace(/\*+/g, "*").replace(/\/{2,}/g, "/");
+  if (relative) text = text.replace(/^\/+/, "");
+  if (text.length > 1) text = text.replace(/\/+$/, "");
+  // Enough static text to identify an endpoint: not just "/", "*" or a single short word.
+  const literal = text.replace(/[*/]/g, "");
+  if (literal.length < 3 || !/^[\w\-./*:@~]+$/.test(text)) return undefined;
+  return { pattern: relative ? text : text.startsWith("/") ? text : `/${text}`, relative };
+}
+
+/** `fetch(url, { method: "POST" })` → POST. */
+function methodOption(arg: ts.Expression | undefined): string | undefined {
+  if (!arg || !ts.isObjectLiteralExpression(arg)) return undefined;
+  const method = objectProp(arg, "method");
+  return method && ts.isStringLiteralLike(method) ? method.text.toUpperCase() : undefined;
+}
+
+/** Nearest enclosing named function: `function getX()`, `const getX = () =>`, `export const fetchX = () =>`. */
+function enclosingFunctionName(node: ts.Node): string | undefined {
+  let current: ts.Node | undefined = node.parent;
+  while (current) {
+    if (ts.isFunctionDeclaration(current) && current.name) return current.name.text;
+    if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && ts.isVariableDeclaration(current.parent) && ts.isIdentifier(current.parent.name)) {
+      return current.parent.name.text;
+    }
+    if (ts.isMethodDeclaration(current) && ts.isIdentifier(current.name)) return current.name.text;
+    current = current.parent;
+  }
+  return undefined;
+}
+
+/** Dependency kind of the useEffect/useLayoutEffect whose callback contains `node`, if any. */
+function enclosingEffect(node: ts.Node): "none" | "empty" | "some" | undefined {
+  let current: ts.Node | undefined = node.parent;
+  while (current) {
+    const parent: ts.Node | undefined = current.parent;
+    if ((ts.isArrowFunction(current) || ts.isFunctionExpression(current)) && parent && ts.isCallExpression(parent) && parent.arguments[0] === current) {
+      const name = calleeName(parent.expression);
+      if (name === "useEffect" || name === "useLayoutEffect") {
+        const deps = parent.arguments[1];
+        if (!deps) return "none";
+        return ts.isArrayLiteralExpression(deps) && deps.elements.length === 0 ? "empty" : "some";
+      }
+      // A callback handed to anything else (event handler, promise) is not "the effect" itself.
+      if (DEFERRED_CALLBACK.test(name ?? "")) return undefined;
+    }
+    current = parent;
+  }
+  return undefined;
 }
 
 function collectStateSetter(ctx: FileContext, node: ts.VariableDeclaration): void {

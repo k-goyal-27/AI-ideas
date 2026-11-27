@@ -33,7 +33,8 @@ describe("scanSource on the fixture project", () => {
 
   it("finds every planted pattern at the right line", () => {
     expect(result.patterns.map((p) => `${p.ruleId}@${p.file}:${p.line}`).sort()).toEqual([
-      "client-fetch-in-effect@app/page.tsx:15",
+      "client-fetch-in-effect@app/page.tsx:16",
+      "client-fetch-in-effect@components/Recommendations.tsx:9",
       "context-value-inline@components/CartContext.tsx:9",
       "effect-no-deps-sets-state@components/ProductGrid.tsx:12",
       "index-as-key@components/ProductGrid.tsx:23",
@@ -113,3 +114,61 @@ describe("scanSource precision", () => {
     expect(r.filesAnalyzed).toBe(2); // the TS parser is error-tolerant
   });
 });
+
+describe("API call sites", () => {
+  const next = { "package.json": JSON.stringify({ dependencies: { next: "15.0.0", react: "19.0.0" } }) };
+
+  it("records fetch inside a local helper of useEffect([]) with its component", () => {
+    const r = scan({
+      ...next,
+      "app/page.tsx": `"use client";\nimport { useEffect } from "react";\nexport default function Home() {\n  useEffect(() => {\n    const load = async () => {\n      await fetch("/api/products?x=1");\n    };\n    load();\n  }, []);\n  return null;\n}`,
+    });
+    expect(r.apiCalls).toEqual([
+      expect.objectContaining({ file: "app/page.tsx", line: 6, component: "Home", method: "GET", urlPattern: "/api/products", dynamic: false, inEffect: true, effectDeps: "empty", runtime: "client" }),
+    ]);
+  });
+
+  it("reads axios methods, fetch method options and template prefixes", () => {
+    const r = scan({
+      ...next,
+      "components/A.tsx": `"use client";\nimport axios from "axios";\nexport function A({ id }) {\n  const save = () => axios.post(\`/api/items/\${id}\`);\n  useEffect(() => { fetch("https://shop.example.com/api/cart/", { method: "put" }); });\n  return null;\n}`,
+    });
+    expect(r.apiCalls.map((c) => [c.method, c.urlPattern, c.dynamic, c.inEffect, c.effectDeps])).toEqual([
+      ["POST", "/api/items/*", true, false, undefined],
+      ["PUT", "/api/cart", false, true, "none"],
+    ]);
+  });
+
+  it("skips route handlers and URLs that are not static", () => {
+    const r = scan({
+      ...next,
+      "app/api/x/route.ts": `export async function GET() { return fetch("/api/upstream"); }`,
+      "components/B.tsx": `"use client";\nexport function B({ url }) { fetch(url); fetch(base + "/x"); return null; }`,
+    });
+    expect(r.apiCalls).toEqual([]);
+  });
+});
+
+describe("API calls through wrappers and hooks", () => {
+  const files = {
+    "package.json": JSON.stringify({ dependencies: { next: "15.0.0", react: "19.0.0" } }),
+    "src/service/request.ts": `import Axios from "axios";\nconst service = Axios.create({ baseURL: BASE_URL });\nexport default service;`,
+    "src/service/reviews.ts": `import request from "./request";\nexport function getReviews(params) {\n  return request({ url: \`google/reviews\`, method: "get", params });\n}\nexport const getItem = (id) => request({ url: "items/" + id });\nexport const getAll = () => axios.get(\`\${BASE_URL}/api/v1/all?x=1\`);`,
+    "src/hooks/useReviews.ts": `import { useQuery } from "@tanstack/react-query";\nimport { getReviews } from "../service/reviews";\nexport const fetchReviews = () => getReviews({}).then((r) => r.data);\nexport function useReviews() {\n  return useQuery({ queryKey: ["r"], queryFn: fetchReviews });\n}`,
+    "src/components/Footer.tsx": `"use client";\nimport { useReviews } from "../hooks/useReviews";\nexport function Footer() {\n  const { data } = useReviews();\n  return null;\n}`,
+    "src/app/sitemap.xml/route.ts": `import { getReviews } from "../../service/reviews";\nexport async function GET() { return getReviews(); }`,
+  };
+  const r = scan(files);
+  const byUrl = Object.fromEntries(r.apiCalls.map((c) => [c.urlPattern, c]));
+
+  it("reads axios config calls and base-URL templates as relative patterns", () => {
+    expect(Object.keys(byUrl).sort()).toEqual(["api/v1/all", "google/reviews", "items/*"]);
+    expect(byUrl["google/reviews"]).toMatchObject({ method: "GET", relative: true, function: "getReviews", file: "src/service/reviews.ts", line: 3 });
+  });
+
+  it("follows wrappers and hooks to the components, skipping server routes", () => {
+    expect(byUrl["google/reviews"]!.usedBy.map((u) => `${u.file}:${u.line} ${u.component}`)).toEqual(["src/components/Footer.tsx:4 Footer"]);
+    expect(byUrl["google/reviews"]!.viaQueryCache).toBe(true);
+  });
+});
+

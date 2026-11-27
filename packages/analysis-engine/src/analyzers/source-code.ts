@@ -2,6 +2,7 @@ import {
   HEAVY_PACKAGES,
   type EvidenceRef,
   type LighthouseMetrics,
+  type NetworkMetrics,
   type NormalizedPerformanceData,
   type PerformanceFinding,
   type Severity,
@@ -14,6 +15,7 @@ import { MAX_LOCATIONS, SOURCE_RULES } from "../rules/source-rules.js";
 import { thresholdsFor } from "../rules/thresholds.js";
 import { formatMetric, rateMetric, severityForOpportunity } from "../scoring/severity.js";
 import { formatBytes, formatMs } from "../utils/format.js";
+import { callSitesFor, requestPath } from "../rules/api-match.js";
 
 /**
  * Turns static source facts into findings, and links them to runtime evidence when a
@@ -30,7 +32,7 @@ export class SourceCodeAnalyzer implements Analyzer {
       ...imageFindings(src, data.lighthouse),
       ...scriptFindings(src, data.lighthouse),
       ...heavyImportFindings(src, data.lighthouse),
-      ...patternFindings(src, data.lighthouse),
+      ...patternFindings(src, data.lighthouse, data.network),
     ]);
   }
 }
@@ -419,7 +421,7 @@ function heavyImportFindings(src: SourceCodeAnalysis, reports: LighthouseMetrics
 
 // ------------------------------------------------------------------ React patterns
 
-function patternFindings(src: SourceCodeAnalysis, reports: LighthouseMetrics[]): PerformanceFinding[] {
+function patternFindings(src: SourceCodeAnalysis, reports: LighthouseMetrics[], network: NetworkMetrics[] = []): PerformanceFinding[] {
   const grouped = new Map<string, typeof src.patterns>();
   for (const p of src.patterns) grouped.set(p.ruleId, [...(grouped.get(p.ruleId) ?? []), p]);
 
@@ -436,26 +438,75 @@ function patternFindings(src: SourceCodeAnalysis, reports: LighthouseMetrics[]):
       extra.push(`Runtime context: Total Blocking Time measured at ${formatMetric(tbt.tbtMs!, tbtThreshold)} in the uploaded Lighthouse report.`);
       severity = maxSeverity(severity, "medium");
     }
+    const measured = ruleId === "client-fetch-in-effect" ? measuredEffectFetches(src, matches, network) : undefined;
+    if (measured) {
+      extra.push(...measured.evidence);
+      if (measured.slowOrRepeated) severity = maxSeverity(severity, "medium");
+    }
+    const confirmed = measured !== undefined;
     findings.push({
       id: `src-${ruleId}-${src.fileId}`,
       title: `${rule.title}${matches.length > 1 ? ` (${matches.length} places)` : ""}`,
       category: rule.category,
       severity,
-      confidence: rule.confidence,
-      status: "potential",
-      description: `${matches[0]!.message} Found by static analysis; verify with the React DevTools Profiler before treating it as a measured problem.`,
+      confidence: confirmed ? 0.8 : rule.confidence,
+      status: confirmed ? "confirmed" : "potential",
+      description: confirmed
+        ? `${matches[0]!.message} Confirmed by the uploaded HAR recording, which shows these requests during the page load.`
+        : `${matches[0]!.message} Found by static analysis; verify with the React DevTools Profiler before treating it as a measured problem.`,
       evidence: [...locationEvidence(matches), ...extra],
-      evidenceRefs: locationRefs(src.fileId, matches),
+      evidenceRefs: [...locationRefs(src.fileId, matches), ...(measured?.refs ?? [])],
       impact: rule.impact,
       recommendation: rule.recommendation,
       suggestedFix: rule.fix?.(src.framework),
       sourceReference: `${matches[0]!.file}:${matches[0]!.line}`,
-      severityRationale: `Static rule "${ruleId}" is rated ${rule.severity}${severity !== rule.severity ? `, raised to ${severity} because related runtime metrics are poor` : ""}. Static findings stay "potential" until runtime evidence confirms them.`,
+      severityRationale: confirmed
+        ? `Static rule "${ruleId}" is rated ${rule.severity}${severity !== rule.severity ? `, raised to ${severity} because the recorded request is slow (over ${formatMs(SLOW_EFFECT_FETCH_MS)}) or repeated` : ""}. Confirmed: the HAR recording contains the request made at this line.`
+        : `Static rule "${ruleId}" is rated ${rule.severity}${severity !== rule.severity ? `, raised to ${severity} because related runtime metrics are poor` : ""}. Static findings stay "potential" until runtime evidence confirms them.`,
       dedupeKey: `pattern:${ruleId}:${src.fileId}`,
       analyzerId: "source-code",
     });
   }
   return findings;
+}
+
+/** A client-side effect fetch that finishes later than this into the page load is worth fixing first. */
+const SLOW_EFFECT_FETCH_MS = 1000;
+
+/**
+ * HAR requests made by the fetch calls inside the matched effects. Returns undefined when none was
+ * recorded, so the finding stays "potential".
+ */
+function measuredEffectFetches(
+  src: SourceCodeAnalysis,
+  effects: SourceCodeAnalysis["patterns"],
+  network: NetworkMetrics[],
+): { evidence: string[]; refs: EvidenceRef[]; slowOrRepeated: boolean } | undefined {
+  const inEffects = (src.apiCalls ?? []).filter((c) => c.inEffect && effects.some((e) => e.file === c.file && e.component === c.component));
+  if (!inEffects.length) return undefined;
+  const evidence: string[] = [];
+  const refs: EvidenceRef[] = [];
+  let slowOrRepeated = false;
+  for (const har of network) {
+    const byPath = new Map<string, NetworkMetrics["requests"]>();
+    for (const r of har.requests) {
+      if (!r.resourceType || !["fetch", "xhr"].includes(r.resourceType)) continue;
+      const sites = callSitesFor(r, [src]);
+      if (!sites.some((s) => inEffects.some((c) => c.file === s.file && c.line === s.line))) continue;
+      const key = `${r.method} ${requestPath(r.url)}`;
+      byPath.set(key, [...(byPath.get(key) ?? []), r]);
+    }
+    for (const [key, reqs] of byPath) {
+      const first = reqs[0]!;
+      const end = Math.max(...reqs.map((r) => (r.startedAtMs ?? 0) + (r.totalMs ?? 0)));
+      if (reqs.length > 1 || end > SLOW_EFFECT_FETCH_MS) slowOrRepeated = true;
+      evidence.push(
+        `Measured in HAR: ${key} started ${first.startedAtMs !== undefined ? `${formatMs(first.startedAtMs)} into the page load` : "during the page load"}${first.totalMs !== undefined ? ` and took ${formatMs(first.totalMs)}` : ""}${reqs.length > 1 ? ` (requested ${reqs.length} times)` : ""}.`,
+      );
+      refs.push({ fileId: har.fileId, source: "har", path: `log.entries[${first.index}]`, resource: first.url });
+    }
+  }
+  return evidence.length ? { evidence: evidence.slice(0, 5), refs: refs.slice(0, 5), slowOrRepeated } : undefined;
 }
 
 const REPLACE_FIXES: Record<string, string> = {

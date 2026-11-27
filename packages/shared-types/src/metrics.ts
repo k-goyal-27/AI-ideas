@@ -142,6 +142,8 @@ export const NetworkMetricsSchema = z.object({
   creator: z.string().optional(),
   /** The page's own site (registrable domain, e.g. example.com); its subdomains count as first-party. */
   firstPartySite: z.string().optional(),
+  /** Other hosts that serve the app's own API, recognised because their paths match API calls in the uploaded source. */
+  apiHosts: z.array(z.string()).optional(),
   /** How firstPartySite was determined. "most-requests" is a guess, used when the page load was not recorded. */
   firstPartySource: z.enum(["document", "page-title", "most-requests"]).optional(),
   requestCount: z.number().int().nonnegative(),
@@ -222,6 +224,37 @@ export const SourceImportSchema = SourceLocationSchema.extend({
 });
 export type SourceImport = z.infer<typeof SourceImportSchema>;
 
+/**
+ * A browser-side HTTP call found in source: `fetch("/api/x")`, `axios.get(...)`, `useSWR(key)`,
+ * or an axios-style config call `request({ url: "products/home" })`. Used to link HAR requests back
+ * to the code that makes them.
+ */
+export const SourceApiCallSchema = SourceLocationSchema.extend({
+  method: z.string(),
+  /**
+   * URL path with the query removed. `*` stands for one dynamic segment (`${id}`, `+ slug`).
+   * Absolute patterns start with `/`; relative ones (`products/home`, used with an axios baseURL
+   * or `${BASE_URL}/...`) match the end of a request path.
+   */
+  urlPattern: z.string(),
+  /** True when the URL has dynamic segments (`*` in urlPattern). */
+  dynamic: z.boolean(),
+  /** The pattern is relative to an unknown base URL, so it matches the end of the request path. */
+  relative: z.boolean().default(false),
+  /** The call runs as part of a useEffect/useLayoutEffect callback. */
+  inEffect: z.boolean(),
+  /** Dependency array of that effect: missing, `[]`, or with items. */
+  effectDeps: z.enum(["none", "empty", "some"]).optional(),
+  runtime: z.enum(["client", "server", "unknown"]),
+  /** Name of the function that contains the call (e.g. `getCategories`), when it has one. */
+  function: z.string().optional(),
+  /** Components that reach this call through wrapper functions and hooks (up to a few levels). */
+  usedBy: z.array(SourceLocationSchema).default([]),
+  /** The chain goes through a caching data hook (useQuery, useSWR), which dedupes by key. */
+  viaQueryCache: z.boolean().default(false),
+});
+export type SourceApiCall = z.infer<typeof SourceApiCallSchema>;
+
 export const SourceCodeAnalysisSchema = z.object({
   fileId: z.string(),
   projectName: z.string().optional(),
@@ -237,6 +270,8 @@ export const SourceCodeAnalysisSchema = z.object({
   images: z.array(SourceImageSchema),
   scripts: z.array(SourceScriptSchema),
   patterns: z.array(SourcePatternSchema),
+  /** Browser-side API calls with a static URL (or URL prefix). */
+  apiCalls: z.array(SourceApiCallSchema).default([]),
   config: z.object({ imagesUnoptimized: z.boolean().optional() }),
 });
 export type SourceCodeAnalysis = z.infer<typeof SourceCodeAnalysisSchema>;

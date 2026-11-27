@@ -75,6 +75,8 @@ The extension imports `data-adapters` and `analysis-engine` so that the file-typ
    - **Lighthouse image opportunities ↔ the components that render those files.**
    - **Render-blocking and unused-JS URLs ↔ `<script>` tags with the same host and path.**
 
+      - **HAR API requests ↔ `fetch()`/axios/`useSWR` call sites** with a static URL, matched by method and path (prefix for template URLs). Repeated and slow API findings gain the call-site line and a likely cause; `client-fetch-in-effect` becomes confirmed when the recording contains its request.
+
    A linked finding is **confirmed**, and its severity follows the measured metric. Static-only findings are **potential** and capped at medium. Confirmed, code-linked findings get a 1.15× priority boost, so the root cause ranks just above the metric it explains.
 
 ## Key contracts
