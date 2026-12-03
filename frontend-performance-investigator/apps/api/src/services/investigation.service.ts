@@ -56,7 +56,7 @@ export class InvestigationService {
       aiPriority = result.priorityOrder;
     }
 
-    const devBuild = data.lighthouse.some((l) => l.developmentBuild === true);
+    const devBuild = data.lighthouse.some((l) => l.developmentBuild === true) || data.network.some((n) => n.devServer !== undefined);
     const disclaimers = buildDisclaimers(data.files, findings, ai, devBuild);
     // The handoff carries the same caveats the panel shows (minus the server-AI one), so the chat AI knows how far to trust the numbers.
     const notes = buildDisclaimers(data.files, findings, { status: "disabled" }, devBuild);
@@ -120,7 +120,7 @@ function buildDisclaimers(
 ): string[] {
   const out: string[] = [];
   if (devBuild) {
-    out.push("The Lighthouse report was recorded against a development build, so its metrics are not representative. Re-run Lighthouse on a production build.");
+    out.push("The reports were recorded against a development build, so their metrics are not representative. Record them again against a production build (`npm run build && npm start`).");
   }
   if (files.some((f) => f.detectedFormat === "lighthouse" && f.status === "parsed")) {
     out.push("Lighthouse metrics come from a lab run under simulated conditions and can differ from real-user (field) data.");

@@ -132,6 +132,8 @@ export const NetworkRequestSchema = z.object({
   failed: z.boolean(),
   /** Served from a different site than the recorded page (e.g. youtube.com, google-analytics.com). */
   thirdParty: z.boolean().optional(),
+  /** Made by a development server's tooling (hot reload, error overlay), not by the app; never in production. */
+  devTooling: z.boolean().optional(),
 });
 export type NetworkRequest = z.infer<typeof NetworkRequestSchema>;
 
@@ -148,6 +150,15 @@ export const NetworkMetricsSchema = z.object({
   firstPartySource: z.enum(["document", "page-title", "most-requests"]).optional(),
   requestCount: z.number().int().nonnegative(),
   totalTransferBytes: z.number().nonnegative().optional(),
+  /** Present when the recording contains dev-server tooling requests, i.e. it was made against `next dev` / `vite`. */
+  devServer: z
+    .object({
+      tool: z.enum(["nextjs", "vite", "webpack"]),
+      requestCount: z.number().int().nonnegative(),
+      /** Requests from the Next.js error overlay resolving stack frames: the page logged errors while recording. */
+      errorOverlayRequests: z.number().int().nonnegative(),
+    })
+    .optional(),
   requests: z.array(NetworkRequestSchema),
   /** Same method and full URL (query included) requested more than once; `url` is redacted. */
   repeatedRequests: z.array(

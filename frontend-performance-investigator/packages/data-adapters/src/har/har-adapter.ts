@@ -33,6 +33,13 @@ export class HarAdapter implements PerformanceDataAdapter {
       return { valid: false, errors: ["The HAR file contains no requests. Record the page load with the Network panel open, then export."], warnings: [] };
     }
     if (json._simulated === true) result.warnings.push("This file is marked as simulated test data, not a real recording.");
+    const urls = entries.map((e) => (isRecord(e.request) && typeof e.request.url === "string" ? e.request.url : ""));
+    const dev = summarizeDevServer(urls);
+    if (dev) {
+      result.warnings.push(
+        `Recorded against a development server (${DEV_TOOL_LABEL[dev.tool]}): ${dev.requestCount} request(s) came from dev tooling and were left out of the analysis. Timings and sizes from a dev server are not representative; record again against a production build.`,
+      );
+    }
     if (!entries.some((e) => (typeof e._resourceType === "string" ? e._resourceType : inferResourceType(isRecord(e.response) ? e.response : {})) === "document")) {
       result.warnings.push("No document request found: reload the page with the Network panel open so the page load is recorded.");
     }
@@ -63,6 +70,7 @@ export class HarAdapter implements PerformanceDataAdapter {
       const resourceType = typeof entry._resourceType === "string" ? entry._resourceType : inferResourceType(response);
       const url = truncate(redactSecrets(redactUrl(rawUrl)), MAX_URL_LENGTH);
       const started = startTimes[i]!;
+      const devTooling = isDevToolingUrl(rawUrl) || undefined;
 
       requests.push({
         index,
@@ -79,8 +87,11 @@ export class HarAdapter implements PerformanceDataAdapter {
         isDocument: resourceType === "document",
         failed: status === 0 || status >= 400,
         thirdParty: isThirdParty(rawUrl, firstParty?.site),
+        devTooling,
       });
 
+      // Dev-server tooling (error overlay, hot reload) repeats by design; it is not the app's traffic.
+      if (devTooling) return;
       // Inline URLs and cache hits (Chrome marks them with _fromCache) are not real repeat downloads.
       if (rawUrl.startsWith("data:") || rawUrl.startsWith("blob:") || typeof entry._fromCache === "string") return;
       // Keyed on the full URL, so requests that differ only by query string are not counted as repeats.
@@ -106,12 +117,64 @@ export class HarAdapter implements PerformanceDataAdapter {
       firstPartySite: firstParty?.site,
       firstPartySource: firstParty?.source,
       requestCount: requests.length,
+      devServer: summarizeDevServer(rawUrls),
       totalTransferBytes: sizes.length ? sizes.reduce((a, b) => a + b, 0) : undefined,
       requests,
       repeatedRequests: [...repeats.values()].filter((r) => r.count > 1).sort((a, b) => b.count - a.count),
     };
-    return { network: [metrics] };
+    const framework = detectFrameworkFromUrls(rawUrls, firstParty?.site);
+    return { network: [metrics], project: framework };
   }
+}
+
+// ------------------------------------------------------------------ dev server
+
+type DevTool = NonNullable<NetworkMetrics["devServer"]>["tool"];
+
+const DEV_TOOL_LABEL: Record<DevTool, string> = { nextjs: "next dev", vite: "vite", webpack: "webpack-dev-server" };
+
+/** Request paths that only a dev server's tooling makes (error overlay, HMR, editor links). */
+const DEV_TOOLING_PATHS: [RegExp, DevTool][] = [
+  [/\/__nextjs_(?:original-stack-frames?|launch-editor|source-map|devtools_config|font\/)/, "nextjs"],
+  [/\/_next\/webpack-hmr|\/_next\/static\/webpack\/|\.hot-update\.(?:json|js)(?:$|\?)|\/__turbopack/, "nextjs"],
+  [/\/@vite\/client|\/@react-refresh|\/@fs\/|\/__vite_ping|\/node_modules\/\.vite\//, "vite"],
+  [/\/__webpack_hmr|\/sockjs-node\//, "webpack"],
+];
+const ERROR_OVERLAY_PATH = /\/__nextjs_original-stack-frames?(?:$|\?)/;
+
+function pathOf(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    return u.pathname + u.search;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function isDevToolingUrl(rawUrl: string): boolean {
+  const path = pathOf(rawUrl);
+  return DEV_TOOLING_PATHS.some(([re]) => re.test(path));
+}
+
+export function summarizeDevServer(rawUrls: string[]): NetworkMetrics["devServer"] {
+  const counts = new Map<DevTool, number>();
+  let errorOverlayRequests = 0;
+  for (const url of rawUrls) {
+    const path = pathOf(url);
+    const match = DEV_TOOLING_PATHS.find(([re]) => re.test(path));
+    if (!match) continue;
+    counts.set(match[1], (counts.get(match[1]) ?? 0) + 1);
+    if (ERROR_OVERLAY_PATH.test(path)) errorOverlayRequests += 1;
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!top) return undefined;
+  return { tool: top[0], requestCount: [...counts.values()].reduce((a, b) => a + b, 0), errorOverlayRequests };
+}
+
+/** Next.js serves its assets from /_next/ on the page's own site; that is enough to name the framework. */
+function detectFrameworkFromUrls(rawUrls: string[], firstPartySite: string | undefined): AdapterOutput["project"] {
+  const hits = rawUrls.filter((u) => /\/_next\/(?:static|image|data)\//.test(pathOf(u)) && (!firstPartySite || siteOf(u) === firstPartySite));
+  return hits.length ? { framework: "nextjs", frameworkEvidence: `${hits.length} request(s) to /_next/ assets in the HAR recording` } : undefined;
 }
 
 /** Embeds, analytics and CDNs that are never the recorded page itself; skipped when guessing the first party. */

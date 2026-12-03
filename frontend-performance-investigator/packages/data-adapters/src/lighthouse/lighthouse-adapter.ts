@@ -238,6 +238,12 @@ function detectFramework(report: LighthouseReport): { framework: Framework; evid
   if (ids.includes("react")) {
     return { framework: "react", evidence: "Lighthouse stack pack detection: React" };
   }
+  // Stack packs are often missing (e.g. dev builds); Next.js still serves every chunk from /_next/static/.
+  const details = report.audits["network-requests"]?.details;
+  const rows = isRecord(details) && Array.isArray(details.items) ? details.items : [];
+  if (rows.some((r) => isRecord(r) && typeof r.url === "string" && /\/_next\/static\//.test(r.url))) {
+    return { framework: "nextjs", evidence: "Lighthouse network requests load /_next/static/ chunks" };
+  }
   return { framework: "unknown" };
 }
 

@@ -129,5 +129,19 @@ describe("an API on another host than the page", () => {
     createDefaultAnalysisEngine().run(data);
     expect(data.network[0]!.apiHosts).toBeUndefined();
   });
+
+  it("leaves dev tooling out of slow/failed findings and reports error-overlay activity", () => {
+    const dev = req({ resourceType: "fetch", totalMs: 1500, status: 500, failed: true, devTooling: true, url: "http://localhost:3000/__nextjs_original-stack-frame?[REDACTED]" });
+    const f = run([dev], { devServer: { tool: "nextjs", requestCount: 1, errorOverlayRequests: 1 } });
+    expect(f.map((x) => [x.id, x.severity, x.status])).toEqual([["har-dev-overlay-errors-h", "medium", "potential"]]);
+  });
+
+  it("raises third-party activity to medium when it dominates the page weight", () => {
+    const yt = req({ resourceType: "media", thirdParty: true, transferSizeBytes: 900_000, url: "https://rr2---sn-x.googlevideo.com/videoplayback" });
+    const own = req({ resourceType: "script", thirdParty: false, transferSizeBytes: 100_000 });
+    const [f] = run([yt, own], { totalTransferBytes: 1_000_000 });
+    expect(f).toMatchObject({ id: "har-third-party-h", severity: "medium" });
+    expect(f!.title).toMatch(/90% of the page weight.*mostly YouTube/);
+  });
 });
 

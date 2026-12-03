@@ -70,4 +70,27 @@ describe("HarAdapter", () => {
     expect(adapter.validate(jsonFile("empty.har", { log: { entries: [] } })).valid).toBe(false);
     expect(adapter.validate(fixture("har/simulated-next-shop.har")).warnings.join(" ")).toMatch(/simulated/);
   });
+
+  it("tags dev-server tooling, keeps it out of repeats, and infers Next.js from /_next/ assets", async () => {
+    const entry = (url: string, type = "fetch") => ({
+      startedDateTime: "2026-01-01T00:00:00Z", time: 1500, _resourceType: type,
+      request: { method: "GET", url }, response: { status: 200, _transferSize: 100 }, timings: { wait: 10 },
+    });
+    const frame = "http://localhost:3000/__nextjs_original-stack-frame?file=x";
+    const file = jsonFile("dev.har", {
+      log: { entries: [entry("http://localhost:3000/", "document"), entry(frame), entry(frame), entry("http://localhost:3000/_next/webpack-hmr", "websocket"), entry("http://localhost:3000/_next/static/chunks/app.js", "script")] },
+    });
+    expect(adapter.validate(file).warnings.join(" ")).toMatch(/development server \(next dev\): 3 request/);
+    const out = await adapter.parse(file);
+    const har = out.network![0]!;
+    expect(har.devServer).toEqual({ tool: "nextjs", requestCount: 3, errorOverlayRequests: 2 });
+    expect(har.requests.map((r) => r.devTooling)).toEqual([undefined, true, true, true, undefined]);
+    expect(har.repeatedRequests).toEqual([]);
+    expect(out.project).toMatchObject({ framework: "nextjs" });
+  });
+
+  it("reports no dev server or framework for a plain production recording", async () => {
+    const out = await adapter.parse(fixture("har/simulated-minimal.har"));
+    expect(out.network![0]!.devServer).toBeUndefined();
+  });
 });

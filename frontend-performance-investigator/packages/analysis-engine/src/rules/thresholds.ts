@@ -59,4 +59,6 @@ export const NETWORK_THRESHOLDS = {
   heavyPageBytes: 3 * 1024 * 1024,
   /** Third-party transfer above this is reported even without repeated requests. */
   thirdPartyBytes: 500 * 1024,
+  /** Third-party transfer at or above this share of the whole page is raised to medium. */
+  thirdPartyDominantShare: 0.5,
 } as const;

@@ -20,6 +20,7 @@ export class NetworkAnalyzer implements Analyzer {
 
   analyze(data: NormalizedPerformanceData): PerformanceFinding[] {
     return data.network.flatMap((har) => [
+      ...devServerErrors(har),
       ...slowDocument(har),
       ...duplicateRequests(har, data.sourceCode),
       ...thirdPartyActivity(har),
@@ -29,6 +30,36 @@ export class NetworkAnalyzer implements Analyzer {
       ...failedRequests(har),
     ]);
   }
+}
+
+/**
+ * The Next.js dev error overlay fetches /__nextjs_original-stack-frame(s) only to show an error or
+ * console.error raised by the page. Hydration errors in particular make React re-render the tree on the client.
+ */
+function devServerErrors(har: NetworkMetrics): PerformanceFinding[] {
+  const dev = har.devServer;
+  if (!dev || dev.errorOverlayRequests === 0) return [];
+  return [
+    {
+      ...finding(har, {
+        id: "dev-overlay-errors",
+        title: `The page reported errors while recording (${dev.errorOverlayRequests} Next.js error-overlay request(s))`,
+        category: "rendering",
+        severity: "medium",
+        rationale: "Rule: error-overlay requests in a dev recording mean the page raised errors or console.error calls; medium because hydration errors force client-side re-rendering, which adds main-thread time.",
+        description: "The Next.js development error overlay looked up stack frames, which it only does to display an error or a console.error call from your code. The HAR does not contain the message itself.",
+        evidence: [
+          `${dev.errorOverlayRequests} request(s) to /__nextjs_original-stack-frame in the recording.`,
+          `${dev.requestCount} dev-tooling request(s) in total were excluded from the duplicate, slow and failed request findings.`,
+        ],
+        requests: har.requests.filter((r) => r.devTooling && /__nextjs_original-stack-frame/.test(r.url)).slice(0, 1),
+        impact: "Hydration mismatches make React discard the server HTML and render again on the client, which raises Total Blocking Time and can delay LCP. Other errors may leave parts of the page broken.",
+        recommendation: "Open the page with the dev server running and read the errors in the Next.js overlay (bottom-left badge) or the browser console. Fix hydration warnings first (values that differ between server and client, such as dates, Math.random() or window checks during render).",
+      }),
+      status: "potential",
+      confidence: 0.6,
+    },
+  ];
 }
 
 function slowDocument(har: NetworkMetrics): PerformanceFinding[] {
@@ -127,15 +158,24 @@ function thirdPartyActivity(har: NetworkMetrics): PerformanceFinding[] {
     bySite.set(host, entry);
   }
   const top = [...bySite.entries()].sort((a, b) => b[1].bytes - a[1].bytes || b[1].count - a[1].count).slice(0, MAX_ITEMS);
+  const total = har.totalTransferBytes ?? 0;
+  const share = total > 0 ? bytes / total : 0;
+  const dominant = share >= T.thirdPartyDominantShare && bytes > T.thirdPartyBytes;
+  const repeatedText = repeats.length ? `, ${repeats.reduce((n, r) => n + r.count - 1, 0)} repeated` : "";
   return [
     finding(har, {
       id: "third-party",
-      title: `Third-party code made ${third.length} request(s) (${formatBytes(bytes)})${repeats.length ? `, ${repeats.reduce((n, r) => n + r.count - 1, 0)} repeated` : ""}`,
+      title: dominant
+        ? `Third-party code is ${Math.round(share * 100)}% of the page weight (${formatBytes(bytes)}, mostly ${siteOf(top[0]![0])})`
+        : `Third-party code made ${third.length} request(s) (${formatBytes(bytes)})${repeatedText}`,
       category: "network",
-      severity: "low",
-      rationale: `Rule: third-party activity (sites other than ${har.firstPartySite ?? "the page's own site"}) is low when it repeats requests or transfers more than ${formatBytes(T.thirdPartyBytes)}. It is not the app's own code, but loading it later is in the app's control.`,
+      severity: dominant ? "medium" : "low",
+      rationale: dominant
+        ? `Rule: third-party transfer that is ${Math.round(T.thirdPartyDominantShare * 100)}%+ of the page weight and above ${formatBytes(T.thirdPartyBytes)} is medium: it is the largest single cause of page weight, and deferring it is in the app's control.`
+        : `Rule: third-party activity (sites other than ${har.firstPartySite ?? "the page's own site"}) is low when it repeats requests or transfers more than ${formatBytes(T.thirdPartyBytes)}. It is not the app's own code, but loading it later is in the app's control.`,
       description: `These requests come from embeds, analytics or other services, not from your own API${har.firstPartySite ? ` (${har.firstPartySite})` : ""}. Repeated calls such as telemetry beacons are normal for these services and are not a bug in your code.`,
       evidence: [
+        ...(total > 0 ? [`${third.length} of ${har.requestCount} requests and ${formatBytes(bytes)} of ${formatBytes(total)} transferred (${Math.round(share * 100)}%) are third-party.`] : []),
         ...top.map(([host, v]) => `${host}: ${v.count} request(s), ${formatBytes(v.bytes)}.`),
         ...repeats.slice(0, 3).map((r) => `${r.method} ${r.url} requested ${r.count} times (third-party).`),
       ],
@@ -149,6 +189,13 @@ return play ? <iframe src={\`https://www.youtube.com/embed/\${id}?autoplay=1\`} 
   ];
 }
 
+/** Groups video hosts under the embed people recognise: googlevideo.com and ytimg.com are YouTube. */
+function siteOf(host: string): string {
+  if (/(?:^|\.)(?:youtube\.com|googlevideo\.com|ytimg\.com|youtube-nocookie\.com)$/.test(host)) return "YouTube";
+  if (/(?:^|\.)vimeo(?:cdn)?\.com$/.test(host)) return "Vimeo";
+  return host;
+}
+
 function hostOf(url: string): string {
   try {
     return new URL(url.replace("?[REDACTED]", "")).host;
@@ -159,7 +206,7 @@ function hostOf(url: string): string {
 
 function slowApiCalls(har: NetworkMetrics, sources: SourceCodeAnalysis[]): PerformanceFinding[] {
   const slow = har.requests
-    .filter((r) => r.thirdParty !== true && r.resourceType && API_TYPES.has(r.resourceType) && (r.totalMs ?? 0) > T.slowApiMs)
+    .filter((r) => r.thirdParty !== true && !r.devTooling && r.resourceType && API_TYPES.has(r.resourceType) && (r.totalMs ?? 0) > T.slowApiMs)
     .sort((a, b) => (b.totalMs ?? 0) - (a.totalMs ?? 0));
   if (!slow.length) return [];
   const linked = slow.slice(0, MAX_ITEMS).map((r) => ({ r, sites: callSitesFor(r, sources) }));
@@ -187,7 +234,7 @@ function slowApiCalls(har: NetworkMetrics, sources: SourceCodeAnalysis[]): Perfo
 
 function heavyScripts(har: NetworkMetrics): PerformanceFinding[] {
   const big = har.requests
-    .filter((r) => r.resourceType === "script" && (r.transferSizeBytes ?? 0) > T.largeScriptBytes)
+    .filter((r) => r.resourceType === "script" && !r.devTooling && (r.transferSizeBytes ?? 0) > T.largeScriptBytes)
     .sort((a, b) => (b.transferSizeBytes ?? 0) - (a.transferSizeBytes ?? 0));
   if (!big.length) return [];
   return [
@@ -229,7 +276,7 @@ function heavyPage(har: NetworkMetrics): PerformanceFinding[] {
 }
 
 function failedRequests(har: NetworkMetrics): PerformanceFinding[] {
-  const failed = har.requests.filter((r) => r.failed);
+  const failed = har.requests.filter((r) => r.failed && !r.devTooling);
   if (!failed.length) return [];
   return [
     finding(har, {

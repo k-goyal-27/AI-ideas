@@ -122,8 +122,10 @@ function NetworkCard({ har }: { har: NetworkMetrics }) {
   const ttfb = doc?.waitMs;
   const ttfbRating: Rating | undefined =
     ttfb === undefined ? undefined : ttfb <= NETWORK_THRESHOLDS.ttfb.good ? "good" : ttfb <= NETWORK_THRESHOLDS.ttfb.poor ? "needs-improvement" : "poor";
-  const slowest = [...har.requests].filter((r) => r.totalMs !== undefined).sort((a, b) => b.totalMs! - a.totalMs!).slice(0, 5);
-  const failed = har.requests.filter((r) => r.failed).length;
+  // Dev-server tooling (error overlay, hot reload) is not the app's traffic.
+  const appRequests = har.requests.filter((r) => !r.devTooling);
+  const slowest = appRequests.filter((r) => r.totalMs !== undefined).sort((a, b) => b.totalMs! - a.totalMs!).slice(0, 5);
+  const failed = appRequests.filter((r) => r.failed).length;
   const tiles: [string, string, Rating | undefined][] = [
     ["Requests", String(har.requestCount), undefined],
     ["Transferred", har.totalTransferBytes !== undefined ? formatBytes(har.totalTransferBytes) : "—", undefined],
@@ -152,6 +154,12 @@ function NetworkCard({ har }: { har: NetworkMetrics }) {
           </Chip>
         ))}
       </div>
+      {har.devServer && (
+        <p className="mb-2 text-[11px] text-sev-medium">
+          Recorded against a development server: {har.devServer.requestCount} dev-tooling request(s) are hidden below and excluded from the findings.
+          {har.devServer.errorOverlayRequests > 0 && " The error overlay was active, so the page raised errors while recording."}
+        </p>
+      )}
       {ttfb === undefined && (
         <p className="mt-2 text-[11px] text-sev-medium">
           The page load itself is not in this recording, so TTFB is missing. Open the Network panel first, reload the page, then export.
