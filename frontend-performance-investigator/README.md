@@ -36,45 +36,93 @@ Notes:
 - Unused-code figures need V8 coverage (the `Profiler` protocol domain). Recent Chrome versions (e.g. 158) refuse that domain to extensions; the recording then continues without them and says so.
 - Lighthouse cannot run inside an extension; upload its report separately for Core Web Vitals.
 
-## Requirements
+## Prerequisites
 
-- Node.js 20.19 or later
-- pnpm 12 (pinned through `packageManager`; `corepack enable` picks it up)
-- Chrome 116 or later
+Install these once. Commands are for macOS; the same tools exist for Windows and Linux.
 
-## Setup
+| Tool | Version | How to install / check |
+|---|---|---|
+| Git | any recent | `git --version` |
+| Node.js | 20.19 or later | [nodejs.org](https://nodejs.org) or `brew install node`; check with `node -v` |
+| pnpm | 12 (pinned through `packageManager`) | `corepack enable` (ships with Node), then `pnpm -v` |
+| Google Chrome | 116 or later | `chrome://settings/help` shows the version |
+| Ollama (optional) | latest | Only for free, local AI explanations: `brew install ollama` |
+
+## Get the code and install
+
+Clone the repository, move into the project folder, and install dependencies. All later commands run from `frontend-performance-investigator`.
 
 ```bash
+git clone https://github.com/k-goyal-27/AI-ideas.git
+cd AI-ideas/frontend-performance-investigator
+corepack enable
 pnpm install
-cp .env.example .env      # optional: configure AI (see below)
 ```
 
-## Run the backend
+## Configuration (optional)
+
+No configuration or API key is needed to run it. With the defaults, AI is off and you get rule-based findings. Every report also has an **Ask AI** button that opens the report in ChatGPT, Claude, Gemini, Perplexity or Copilot under your own account, with no key.
+
+To turn on AI explanations inside the panel, copy the example settings file and pick a provider from [AI providers](#ai-providers-optional-server-side) below:
 
 ```bash
-pnpm dev:api              # http://127.0.0.1:8787, reloads on change
+cp .env.example .env
+```
+
+## Run the API server
+
+Start the server and leave this terminal open while you use the extension. It runs at `http://127.0.0.1:8787` and reloads on change.
+
+```bash
+pnpm dev:api
+```
+
+In a second terminal, check that it's up. The second command runs a sample analysis on a bundled Lighthouse report:
+
+```bash
 curl http://127.0.0.1:8787/api/health
 curl -F files=@fixtures/lighthouse/simulated-lighthouse-12-mobile.json \
      -F useAI=false http://127.0.0.1:8787/api/analyze
 ```
 
-Production build: `pnpm build:api && node apps/api/dist/server.js`.
+To stop it, press Ctrl+C, or run `pnpm stop:api` if the port stays busy. For a production-style run instead: `pnpm build:api && node apps/api/dist/server.js`.
 
-## Build and load the extension
+## Install the Chrome extension
 
-```bash
-pnpm build:extension      # or: pnpm dev:extension (rebuilds on change)
-```
+The extension isn't on the Chrome Web Store, so you build it and load it from the project folder.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and select `apps/extension/dist`.
-3. Click the toolbar icon. The side panel opens.
-4. Click **Select project folder** and choose your React/Next.js project root. Only source files, `package.json` and `next.config` are read; `node_modules`, build output, `.env` files and keys are skipped.
-5. Optionally, drop a Lighthouse JSON report and/or a HAR recording of the same app into the panel, then click **Analyze**. For a HAR: DevTools → Network → reload the page → ⬇ *Export HAR*. Only timings, sizes, status codes and redacted URLs are kept; headers, cookies and response bodies are dropped. To get one, use DevTools → Lighthouse → Analyze page load → ⋮ → *Save as JSON*, or run `npx lighthouse <url> --output=json --output-path=report.json`.
+1. Build it (or use `pnpm dev:extension` to rebuild automatically on code changes):
+   ```bash
+   pnpm build:extension
+   ```
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the `apps/extension/dist` folder inside `frontend-performance-investigator`.
+4. Pin **AI Frontend Performance Investigator** from the puzzle-piece menu so its icon stays in the toolbar.
+5. Click the icon. The side panel opens on the right. The status chip in its header shows whether the API server is reachable.
 
-After rebuilding, click the reload icon on the extension card. If the API is not on `http://localhost:8787`, click the status chip in the panel header to change the URL.
+After any rebuild, click the reload icon on the extension's card in `chrome://extensions`. If the API runs somewhere other than `http://localhost:8787`, click the status chip to change the URL.
+
+The extension asks for three permissions: `sidePanel`, `storage`, and `debugger` (used only by **Record**, see [Recording a page](#recording-a-page)).
 
 For a locked-down deployment, set `ALLOWED_EXTENSION_IDS` to your extension ID (shown on `chrome://extensions`).
+
+## Use the extension
+
+An investigation takes about two minutes: pick the code, add measurements from the running page, click **Analyze**.
+
+1. **Start the app you want to check.** Use a production build (for example `npm run build && npm start`) for realistic numbers. Use `next dev` only if you want React render times.
+2. **Open the side panel** on that page's tab and make sure the API status chip is green (`pnpm dev:api` must be running).
+3. **Select project folder** and choose the React or Next.js project root. Only source files, `package.json` and `next.config` are read. `node_modules`, build output, `.env` files and keys are skipped.
+4. **Add measurements** (optional, but they turn "potential" findings into "confirmed" ones). Pick any of:
+   - **Record:** click **Record**; the tab reloads with the cache off. Use the page like a visitor, then click **Stop and add to analysis**. This adds network, script and React-render files. Chrome shows a "started debugging this browser" bar while recording; that's expected.
+   - **Lighthouse report:** DevTools → Lighthouse → Analyze page load → ⋮ → **Save as JSON**, then drop the file into the panel. Or run `npx lighthouse <url> --output=json --output-path=report.json`.
+   - **HAR file:** DevTools → Network → tick *Disable cache* → reload → **Export HAR**, then drop it in (under 25 MB). Only timings, sizes, status codes and redacted URLs are kept; headers, cookies and response bodies are dropped.
+5. **Click Analyze**, then read the tabs:
+   - **Overview:** score, detected framework, counts by severity.
+   - **Issues:** each finding with its file and line, evidence, and why it got its severity.
+   - **Metrics:** network, bundle and React-render summaries.
+   - **Plan:** one ordered list of what to fix first.
+6. **Ask AI** (optional): pick ChatGPT, Claude, Perplexity, Gemini or Copilot to open the report there, or use **Copy prompt** / **Download .md**.
 
 ## Command line (no browser)
 
