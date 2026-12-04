@@ -42,7 +42,8 @@ describe("AdapterRegistry.process", () => {
       ],
       { projectName: "Demo shop" },
     );
-    expect(data.files.map((f) => f.status)).toEqual(["parsed", "unsupported-yet", "invalid", "unrecognized"]);
+    expect(data.files.map((f) => f.status)).toEqual(["parsed", "parsed", "invalid", "unrecognized"]);
+    expect(data.bundle).toHaveLength(1);
     expect(data.lighthouse).toHaveLength(1);
     expect(data.network).toHaveLength(0);
     expect(data.project.name).toBe("Demo shop");

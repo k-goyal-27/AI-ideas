@@ -185,7 +185,7 @@ The "Ask AI" bar lets a developer use AI with no provider configured on the serv
 
 - AI keys exist only in the API's environment. The extension stores only `apiBaseUrl` and `aiConsent` in `chrome.storage.local`.
 - Uploads stay in memory and are never persisted. Logs never include request bodies, and Fastify redacts the `authorization`, `cookie` and `x-goog-api-key` headers.
-- **Extension permissions:** `sidePanel` and `storage` only. There are no host permissions, so the extension relies on CORS from its own API.
+- **Extension permissions:** `sidePanel`, `storage` and `debugger`. `debugger` is used only while the user records a tab (`apps/extension/src/services/live/`): it attaches on the Record click and detaches on Stop, Cancel or panel close. The recorder copies no headers, cookies or bodies, and strips local folder paths from source-map module names before anything is uploaded. There are no host permissions, so the extension relies on CORS from its own API.
 - **CORS:**
   - Requests with no Origin header (curl, server-to-server) are allowed.
   - `chrome-extension://` origins are allowed if listed in `ALLOWED_EXTENSION_IDS`, or any extension when the list is empty.

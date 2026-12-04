@@ -9,16 +9,22 @@ export function Overview({ report }: { report: InvestigationReport }) {
   const scores = data.lighthouse.filter((l) => l.performanceScore !== undefined);
   const total = analysis.findings.length;
 
-  const devBuild = data.lighthouse.some((l) => l.developmentBuild);
+  const devLighthouse = data.lighthouse.some((l) => l.developmentBuild);
+  // Live recordings have no Lighthouse report: the dev server shows in the network, scripts or React build instead.
+  const devRecording =
+    !devLighthouse &&
+    (data.network.some((n) => n.devServer) || data.bundle.some((b) => b.developmentBuild) || data.reactProfiler.some((r) => r.devBuild));
+  /** Bundle caveats, shown under their file next to its validation messages. */
+  const notesByFile = new Map(data.bundle.map((b) => [b.fileId, b.notes ?? []]));
 
   return (
     <div className="space-y-4">
-      {devBuild && (
+      {(devLighthouse || devRecording) && (
         <div role="alert" data-testid="dev-build-warning" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-[12px] text-amber-200">
-          <p className="font-semibold">⚠ This Lighthouse report is from a development build</p>
+          <p className="font-semibold">⚠ {devLighthouse ? "This Lighthouse report is from a development build" : "This was recorded on a development server"}</p>
           <p className="mt-1">
             Dev servers (<code>npm run dev</code>) ship unminified code with debugging tools, so these numbers are much worse
-            than what users get. Run <code>npm run build &amp;&amp; npm start</code>, record Lighthouse again, and analyze that report.
+            than what users get. Run <code>npm run build &amp;&amp; npm start</code>, {devLighthouse ? "record Lighthouse again, and analyze that report." : "record the page again, and analyze that recording."}
           </p>
         </div>
       )}
@@ -65,7 +71,9 @@ export function Overview({ report }: { report: InvestigationReport }) {
       <div>
         <SectionTitle>Files analyzed</SectionTitle>
         <ul className="space-y-1.5">
-          {data.files.map((f) => (
+          {data.files.map((f) => {
+            const messages = [...new Set([...f.messages, ...(notesByFile.get(f.id) ?? [])])];
+            return (
             <li key={f.id}>
               <Card className="px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
@@ -74,14 +82,15 @@ export function Overview({ report }: { report: InvestigationReport }) {
                     {f.detectedFormat ? `${SOURCE_LABELS[f.detectedFormat]} · ` : ""}{f.status}
                   </Chip>
                 </div>
-                {f.messages.length > 0 && (
+                {messages.length > 0 && (
                   <ul className="mt-1 list-disc pl-4 text-[11.5px] text-muted">
-                    {f.messages.map((m) => <li key={m}>{m}</li>)}
+                    {messages.map((m) => <li key={m}>{m}</li>)}
                   </ul>
                 )}
               </Card>
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
 

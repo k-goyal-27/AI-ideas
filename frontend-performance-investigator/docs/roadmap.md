@@ -60,12 +60,9 @@
 
 - [x] **HAR ↔ source code**: repeated and slow API calls point at the `fetch()`/axios/SWR line that makes them, with a likely cause from the effect's dependencies; "Data is fetched on the client inside useEffect" becomes *confirmed* when the HAR contains the request
 - [ ] **HAR follow-ups**: API client wrappers (`api.get("/x")`, followed through imports); caching-header checks; a full public-suffix list for site detection
-- [ ] **Webpack stats**:
-  - Chunk and initial-chunk sizes, largest modules, duplicate packages
-  - Pluggable parsers for Vite/Rollup (`rollup-plugin-visualizer`) and the Next.js build manifest
-- [ ] **React Profiler**:
-  - Parse DevTools export v5 (commit durations, per-fiber durations, change descriptions)
-  - Fail gracefully on unknown versions
+- [x] **Webpack stats**: chunk and initial-JS sizes, largest modules and packages, packages bundled from more than one install path (multi-compiler stats use the client build)
+- [ ] **Bundle follow-ups**: pluggable parsers for Vite/Rollup (`rollup-plugin-visualizer`) and the Next.js build manifest
+- [x] **React Profiler**: DevTools export v5 (commit durations, per-component self/total time, render causes from change descriptions); other versions are rejected with a clear message
 - [ ] **Source ZIP upload** (the folder picker covers this use case; ZIP is still only detected):
   - A streaming unzip that rejects path traversal and enforces entry count and size caps
   - Ignore `node_modules`, `.next`, `dist`, `build`, `.git`, `.env*` and key/cert files
@@ -83,5 +80,6 @@
 - [ ] Send relevant source snippets to the AI, with a user-visible preview of exactly what will be sent
 - [ ] Testing against sample React (Vite) and Next.js apps in CI
 - [ ] Security review; optional API-key auth for shared deployments
-- [ ] Live page analysis (`activeTab` with a Lighthouse or PerformanceObserver collector)
+- [x] Live page recording (`debugger` permission): network as HAR, JS coverage split by source map / dev-server module, React commits through the DevTools hook
+- [ ] Live recording follow-ups: Core Web Vitals (LCP/CLS/INP via PerformanceObserver) during the recording; findings from coverage ("package X is 80% unused on this page") and from render causes ("memo defeated by an inline callback")
 - [ ] CLI and CI entry points reusing `data-adapters` and `analysis-engine`

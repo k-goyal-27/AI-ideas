@@ -56,55 +56,114 @@ export const LighthouseMetricsSchema = z.object({
 });
 export type LighthouseMetrics = z.infer<typeof LighthouseMetricsSchema>;
 
-// ---------------------------------------------------------------- Bundle (planned: Phase 2)
+// ---------------------------------------------------------------- Bundle (webpack stats.json)
 
 export const BundleModuleSchema = z.object({
+  /** Module identifier as webpack prints it, relative to the project (e.g. `./node_modules/lodash/lodash.js`). */
   name: z.string(),
+  /** Source size before minification, as recorded in stats.json. */
   size: z.number().nonnegative(),
   packageName: z.string().optional(),
   chunks: z.array(z.string()),
+  /** Live recordings only: code that never ran while recording. */
+  unusedBytes: z.number().nonnegative().optional(),
 });
+export type BundleModule = z.infer<typeof BundleModuleSchema>;
 
 export const BundleMetricsSchema = z.object({
   fileId: z.string(),
+  /** webpack-stats: from a build's stats.json. live-page: measured in the browser while recording. */
+  source: z.enum(["webpack-stats", "live-page"]).optional(),
   bundler: z.string(),
+  bundlerVersion: z.string().optional(),
+  /** What module and package sizes mean: source before minification, or code as the browser ran it. */
+  sizeKind: z.enum(["source", "executed"]).optional(),
+  /** Emitted size of every asset (minified, before compression), source maps excluded. */
   totalSizeBytes: z.number().nonnegative().optional(),
+  /** Emitted JavaScript that belongs to initial (entry) chunks: what the first page load downloads. */
+  initialJsBytes: z.number().nonnegative().optional(),
+  /** Emitted JavaScript of every chunk, initial or lazy. */
+  totalJsBytes: z.number().nonnegative().optional(),
+  /** Live recordings only: JavaScript that never ran while recording. */
+  unusedJsBytes: z.number().nonnegative().optional(),
+  moduleCount: z.number().int().nonnegative(),
+  /** Caveats to show next to the numbers (dev server, missing source maps, …). */
+  notes: z.array(z.string()).optional(),
+  /** Recorded on a development server (unminified, dev-only code), so sizes are not what users download. */
+  developmentBuild: z.boolean().optional(),
   chunks: z.array(
     z.object({
       id: z.string(),
       names: z.array(z.string()),
       sizeBytes: z.number().nonnegative(),
       initial: z.boolean().optional(),
+      unusedBytes: z.number().nonnegative().optional(),
     }),
   ),
   largestModules: z.array(BundleModuleSchema),
-  duplicatePackages: z.array(z.object({ packageName: z.string(), versions: z.array(z.string()) })),
+  /** node_modules packages ranked by their total source size in the bundle. */
+  largestPackages: z.array(
+    z.object({
+      packageName: z.string(),
+      size: z.number().nonnegative(),
+      moduleCount: z.number().int().nonnegative(),
+      /** Some of its modules are in an initial chunk. */
+      initial: z.boolean(),
+      unusedBytes: z.number().nonnegative().optional(),
+    }),
+  ),
+  /**
+   * Packages bundled from more than one install location (e.g. `node_modules/lodash` and
+   * `node_modules/foo/node_modules/lodash`). stats.json has no versions, so the install paths are listed.
+   */
+  duplicatePackages: z.array(z.object({ packageName: z.string(), installPaths: z.array(z.string()) })),
 });
 export type BundleMetrics = z.infer<typeof BundleMetricsSchema>;
 
-// ---------------------------------------------------------------- React Profiler (planned: Phase 2)
+// ---------------------------------------------------------------- React Profiler (DevTools export v5)
 
 export const ReactProfilerMetricsSchema = z.object({
   fileId: z.string(),
   exportVersion: z.number().optional(),
+  /** react-devtools: a saved DevTools profile. live-page: recorded by the extension. */
+  source: z.enum(["react-devtools", "live-page"]).optional(),
+  reactVersion: z.string().optional(),
+  /** Recorded on a React development build, which renders slower than production. */
+  devBuild: z.boolean().optional(),
+  /** False when render durations were not measured (production React builds); counts are still valid. */
+  timingsAvailable: z.boolean().optional(),
+  droppedCommits: z.number().int().nonnegative().optional(),
+  /** Most component names look minified (production build without keep_fnames): names are not meaningful. */
+  namesMinified: z.boolean().optional(),
+  rootNames: z.array(z.string()),
   commitCount: z.number().int().nonnegative(),
   commits: z.array(
     z.object({
       index: z.number().int(),
       durationMs: z.number().nonnegative(),
       timestampMs: z.number().optional(),
+      /** Number of components that rendered in this commit. */
+      renderedComponents: z.number().int().nonnegative().optional(),
     }),
   ),
+  /** Aggregated by display name, slowest (self time) first. */
   components: z.array(
     z.object({
       name: z.string(),
+      /** Distinct component instances (fibers) seen with this name. */
+      instances: z.number().int().nonnegative().optional(),
       renderCount: z.number().int().nonnegative().optional(),
+      /** Sum of render time including children. */
       totalDurationMs: z.number().nonnegative().optional(),
+      /** Sum of render time excluding children. */
+      selfDurationMs: z.number().nonnegative().optional(),
       maxDurationMs: z.number().nonnegative().optional(),
-      /** Only populated when the export recorded "why did this render". */
+      /** Only populated when the export recorded "why did this render", most frequent first, e.g. `props: items (12×)`. */
       renderReasons: z.array(z.string()).optional(),
     }),
   ),
+  /** True when the export recorded "why did this render" (changeDescriptions). */
+  hasRenderReasons: z.boolean(),
 });
 export type ReactProfilerMetrics = z.infer<typeof ReactProfilerMetricsSchema>;
 

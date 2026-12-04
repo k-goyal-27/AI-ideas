@@ -5,19 +5,480 @@
     {
       "commitData": [
         {
-          "duration": 42.5,
-          "timestamp": 1000,
+          "duration": 48.2,
+          "effectDuration": 1.1,
+          "passiveEffectDuration": 0.4,
+          "priorityLevel": "Normal",
+          "timestamp": 1210.5,
+          "updaters": [],
           "fiberActualDurations": [
             [
               1,
-              40.1
+              47.9
+            ],
+            [
+              2,
+              47.6
+            ],
+            [
+              3,
+              44.1
+            ],
+            [
+              4,
+              13.2
+            ],
+            [
+              5,
+              12.8
+            ],
+            [
+              6,
+              13.4
+            ],
+            [
+              7,
+              2.9
+            ]
+          ],
+          "fiberSelfDurations": [
+            [
+              1,
+              0.3
+            ],
+            [
+              2,
+              0.6
+            ],
+            [
+              3,
+              4.7
+            ],
+            [
+              4,
+              13.2
+            ],
+            [
+              5,
+              12.8
+            ],
+            [
+              6,
+              13.4
+            ],
+            [
+              7,
+              2.9
+            ]
+          ],
+          "changeDescriptions": [
+            [
+              2,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": null,
+                "hooks": [
+                  0
+                ],
+                "context": false,
+                "didHooksChange": true
+              }
+            ],
+            [
+              3,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "items"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              4,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              5,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              6,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              7,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ]
+          ]
+        },
+        {
+          "duration": 31.0,
+          "effectDuration": 0.8,
+          "passiveEffectDuration": 0.2,
+          "priorityLevel": "Normal",
+          "timestamp": 2875.0,
+          "updaters": [],
+          "fiberActualDurations": [
+            [
+              1,
+              30.7
+            ],
+            [
+              2,
+              30.4
+            ],
+            [
+              3,
+              22.6
+            ],
+            [
+              4,
+              7.1
+            ],
+            [
+              5,
+              7.4
+            ],
+            [
+              6,
+              7.0
+            ],
+            [
+              7,
+              1.9
+            ],
+            [
+              8,
+              5.6
+            ]
+          ],
+          "fiberSelfDurations": [
+            [
+              1,
+              0.3
+            ],
+            [
+              2,
+              0.3
+            ],
+            [
+              3,
+              1.1
+            ],
+            [
+              4,
+              7.1
+            ],
+            [
+              5,
+              7.4
+            ],
+            [
+              6,
+              7.0
+            ],
+            [
+              7,
+              1.9
+            ],
+            [
+              8,
+              5.6
+            ]
+          ],
+          "changeDescriptions": [
+            [
+              2,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": true,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              3,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              4,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              5,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              6,
+              {
+                "isFirstMount": false,
+                "props": [
+                  "onAdd"
+                ],
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ],
+            [
+              7,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": null,
+                "hooks": null,
+                "context": true,
+                "didHooksChange": false
+              }
+            ],
+            [
+              8,
+              {
+                "isFirstMount": true,
+                "props": null,
+                "state": null,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
+            ]
+          ]
+        },
+        {
+          "duration": 6.4,
+          "effectDuration": 0.2,
+          "passiveEffectDuration": 0.1,
+          "priorityLevel": "Normal",
+          "timestamp": 3402.25,
+          "updaters": [],
+          "fiberActualDurations": [
+            [
+              1,
+              6.1
+            ],
+            [
+              8,
+              5.8
+            ]
+          ],
+          "fiberSelfDurations": [
+            [
+              1,
+              0.3
+            ],
+            [
+              8,
+              5.8
+            ]
+          ],
+          "changeDescriptions": [
+            [
+              8,
+              {
+                "isFirstMount": false,
+                "props": null,
+                "state": true,
+                "hooks": null,
+                "context": false,
+                "didHooksChange": false
+              }
             ]
           ]
         }
       ],
       "displayName": "App",
+      "initialTreeBaseDurations": [],
+      "operations": [
+        [
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          11,
+          10,
+          67,
+          97,
+          114,
+          116,
+          68,
+          114,
+          97,
+          119,
+          101,
+          114,
+          1,
+          8,
+          5,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0
+        ]
+      ],
       "rootID": 1,
-      "snapshots": []
+      "snapshots": [
+        [
+          1,
+          {
+            "id": 1,
+            "children": [
+              2
+            ],
+            "displayName": null,
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 11
+          }
+        ],
+        [
+          2,
+          {
+            "id": 2,
+            "children": [
+              3,
+              7
+            ],
+            "displayName": "App",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 5
+          }
+        ],
+        [
+          3,
+          {
+            "id": 3,
+            "children": [
+              4,
+              5,
+              6
+            ],
+            "displayName": "ProductGrid",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 5
+          }
+        ],
+        [
+          4,
+          {
+            "id": 4,
+            "children": [],
+            "displayName": "ProductCard",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 9
+          }
+        ],
+        [
+          5,
+          {
+            "id": 5,
+            "children": [],
+            "displayName": "ProductCard",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 9
+          }
+        ],
+        [
+          6,
+          {
+            "id": 6,
+            "children": [],
+            "displayName": "ProductCard",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 9
+          }
+        ],
+        [
+          7,
+          {
+            "id": 7,
+            "children": [],
+            "displayName": "Header",
+            "hocDisplayNames": null,
+            "key": null,
+            "type": 5
+          }
+        ]
+      ]
     }
   ],
   "timelineData": []

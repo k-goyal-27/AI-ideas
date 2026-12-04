@@ -31,7 +31,8 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   await page.getByTestId("file-input").setInputFiles([FIXTURE, HAR, STATS]);
   await expect(page.getByText("Lighthouse", { exact: true })).toBeVisible();
   await expect(page.getByText("HAR", { exact: true })).toBeVisible();
-  await expect(page.getByText("Not analyzed yet")).toHaveCount(1); // only the webpack stats
+  await expect(page.getByText("Bundle stats", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not analyzed yet")).toHaveCount(0);
 
   await page.getByRole("button", { name: /Analyze 3 file/ }).click();
 
@@ -39,7 +40,6 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   await expect(page.getByText("shop.example.com", { exact: true })).toBeVisible();
   await expect(page.getByText("Next.js")).toBeVisible();
   await expect(page.getByText(/15 findings from 3 analyzer/)).toBeVisible();
-  await expect(page.getByText("unsupported-yet")).toBeVisible();
   await page.screenshot({ path: "test-results/overview.png", fullPage: true });
 
   // Ask AI: works with AI off on the server, opening the user's own tool with a prefilled prompt
@@ -58,6 +58,8 @@ test("uploads a Lighthouse report and renders the investigation dashboard", asyn
   await page.getByRole("tab", { name: "Metrics" }).click();
   await expect(page.getByText("5.2 s")).toBeVisible();
   await expect(page.getByText("Network (HAR)")).toBeVisible();
+  await expect(page.getByText("Largest packages")).toBeVisible();
+  await expect(page.getByText("Bundled more than once")).toBeVisible();
   await expect(page.getByText("Requested more than once")).toBeVisible();
   await expect(page.getByText("3×")).toHaveCount(2); // /api/products (yours) and YouTube log_event (3rd-party)
   await expect(page.getByText("Your site: example.com")).toBeVisible();

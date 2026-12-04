@@ -1,11 +1,39 @@
 {
   "_simulated": true,
   "version": "5.98.0",
-  "hash": "abc123",
+  "hash": "5f1e0c9d2b7a",
   "assets": [
     {
-      "name": "main.js",
-      "size": 512000,
+      "name": "static/js/main.4f2a.js",
+      "size": 184000,
+      "chunks": [
+        0
+      ]
+    },
+    {
+      "name": "static/js/vendors.9c1d.js",
+      "size": 412000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "static/js/dashboard.77ab.js",
+      "size": 236000,
+      "chunks": [
+        2
+      ]
+    },
+    {
+      "name": "static/js/main.4f2a.js.map",
+      "size": 910000,
+      "chunks": [
+        0
+      ]
+    },
+    {
+      "name": "static/css/main.11ee.css",
+      "size": 38000,
       "chunks": [
         0
       ]
@@ -17,14 +45,157 @@
       "names": [
         "main"
       ],
-      "size": 512000,
+      "size": 96000,
       "initial": true
+    },
+    {
+      "id": 1,
+      "names": [
+        "vendors"
+      ],
+      "size": 1190000,
+      "initial": true
+    },
+    {
+      "id": 2,
+      "names": [
+        "dashboard"
+      ],
+      "size": 690000,
+      "initial": false
     }
   ],
   "modules": [
     {
+      "name": "./src/index.tsx + 4 modules",
+      "size": 96000,
+      "chunks": [
+        0
+      ],
+      "modules": [
+        {
+          "name": "./src/index.tsx",
+          "size": 2100
+        },
+        {
+          "name": "./src/App.tsx",
+          "size": 14800
+        },
+        {
+          "name": "./src/components/ProductGrid.tsx",
+          "size": 41200
+        },
+        {
+          "name": "./src/components/Header.tsx",
+          "size": 9900
+        },
+        {
+          "name": "./src/components/CartDrawer.tsx",
+          "size": 28000
+        }
+      ]
+    },
+    {
+      "name": "./node_modules/react-dom/cjs/react-dom.production.min.js",
+      "size": 131000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/react/cjs/react.production.min.js",
+      "size": 6900,
+      "chunks": [
+        1
+      ]
+    },
+    {
       "name": "./node_modules/lodash/lodash.js",
-      "size": 540000,
+      "size": 544000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/moment/moment.js",
+      "size": 174000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/moment/locale/de.js",
+      "size": 9200,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/moment/locale/fr.js",
+      "size": 8800,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/moment/locale/ja.js",
+      "size": 7600,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/@mui/material/Button/Button.js",
+      "size": 21000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/@mui/material/styles/createTheme.js",
+      "size": 18000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/axios/lib/axios.js",
+      "size": 52000,
+      "chunks": [
+        1
+      ]
+    },
+    {
+      "name": "./node_modules/chart.js/dist/chart.js",
+      "size": 402000,
+      "chunks": [
+        2
+      ]
+    },
+    {
+      "name": "./node_modules/react-chartjs-2/dist/index.js",
+      "size": 9000,
+      "chunks": [
+        2
+      ]
+    },
+    {
+      "name": "./node_modules/chart-helpers/node_modules/lodash/lodash.js",
+      "size": 544000,
+      "chunks": [
+        2
+      ]
+    },
+    {
+      "name": "./src/pages/Dashboard.tsx",
+      "size": 24000,
+      "chunks": [
+        2
+      ]
+    },
+    {
+      "name": "webpack/runtime/jsonp chunk loading",
+      "size": 3100,
       "chunks": [
         0
       ]

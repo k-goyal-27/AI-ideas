@@ -66,10 +66,16 @@ describe("POST /api/analyze", () => {
     expect(report.disclaimers.join()).toMatch(/No rule thresholds were exceeded/);
   });
 
-  it("reports detected-but-unsupported formats instead of dropping them", async () => {
-    const res = await post([fixtureFile("lighthouse/simulated-lighthouse-12-mobile.json"), fixtureFile("bundle/simulated-webpack-stats.json")]);
+  it("parses webpack stats and React profiler exports into the report data", async () => {
+    const res = await post([
+      fixtureFile("lighthouse/simulated-lighthouse-12-mobile.json"),
+      fixtureFile("bundle/simulated-webpack-stats.json"),
+      fixtureFile("profiler/simulated-profile-v5.json"),
+    ]);
     const report = InvestigationReportSchema.parse(res.json());
-    expect(report.data.files.map((f) => [f.detectedFormat, f.status])).toEqual([["lighthouse", "parsed"], ["bundle", "unsupported-yet"]]);
+    expect(report.data.files.map((f) => [f.detectedFormat, f.status])).toEqual([["lighthouse", "parsed"], ["bundle", "parsed"], ["react-profiler", "parsed"]]);
+    expect(report.data.bundle[0]?.largestPackages[0]?.packageName).toBe("lodash");
+    expect(report.data.reactProfiler[0]?.commitCount).toBe(3);
   });
 
   it("analyzes a HAR recording without leaking headers or query strings", async () => {

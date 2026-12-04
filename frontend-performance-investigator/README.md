@@ -10,13 +10,31 @@ A Chrome extension (Manifest V3 side panel) and a Fastify backend. You select a 
 An optional LLM (Gemini, Ollama, Groq and others) explains the findings, but it cannot invent evidence or overrule severity.
 
 > **Status:**
-> - **Analyzed:** source code, Lighthouse reports and HAR network recordings.
-> - **Detected but not analyzed yet:** webpack stats and React Profiler uploads.
+> - **Record this page:** one click reloads the current tab and captures network requests, which JavaScript ran (and which never did), and every React render with its cause, until you stop. No DevTools exports needed.
+> - **Analyzed:** source code, Lighthouse reports and HAR network recordings (recorded or uploaded).
+> - **Summarized in Metrics, no findings yet:** bundle contents (from a recording or webpack stats) and React renders (from a recording or a React Profiler export).
 >
 > See [docs/roadmap.md](docs/roadmap.md). Presenting it? See [docs/demo-guide.md](docs/demo-guide.md).
 
 - [Architecture](docs/architecture.md)
 - [Sample investigation response](docs/sample-investigation-response.json) (generated from a simulated fixture, with AI off)
+
+## Recording a page
+
+Open your site in a tab, open the side panel and click **Record**. The tab reloads with the cache off; use the page as a visitor would, then click **Stop and add to analysis**. Three files are added to the list like uploads:
+
+| File | Contains | Feeds |
+|---|---|---|
+| `live-network-….har` | Every request with timings and sizes (no headers, cookies or bodies) | Network findings, Metrics → Network |
+| `live-scripts-….json` | Every script the page ran, its size, and how much never ran (V8 coverage); split into packages with source maps or dev-server module URLs | Metrics → Bundle summary |
+| `live-react-renders-….json` | Every React commit: which components rendered, how long, and why (props, state, context, parent) | Metrics → React rendering summary |
+
+Notes:
+- It uses the `debugger` permission, so Chrome shows a "started debugging this browser" bar while recording. Clicking Cancel on that bar stops the recording.
+- React render **times** need a development or profiling build of React (e.g. `next dev`). Production builds still give render counts and causes, but component names are usually minified.
+- Package breakdowns need source maps in production (`productionBrowserSourceMaps: true` in Next.js, `build.sourcemap: true` in Vite). Dev servers work without them.
+- Unused-code figures need V8 coverage (the `Profiler` protocol domain). Recent Chrome versions (e.g. 158) refuse that domain to extensions; the recording then continues without them and says so.
+- Lighthouse cannot run inside an extension; upload its report separately for Core Web Vitals.
 
 ## Requirements
 

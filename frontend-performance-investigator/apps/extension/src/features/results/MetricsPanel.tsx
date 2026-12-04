@@ -1,5 +1,5 @@
 import { formatBytes, formatMs, NETWORK_THRESHOLDS, rateMetric, thresholdsFor, type MetricThreshold, type Rating } from "@afi/analysis-engine";
-import type { InvestigationReport, LighthouseMetrics, NetworkMetrics, SourceCodeAnalysis } from "@afi/shared-types";
+import type { BundleMetrics, InvestigationReport, LighthouseMetrics, NetworkMetrics, ReactProfilerMetrics, SourceCodeAnalysis } from "@afi/shared-types";
 import { Card, Chip, EmptyState, SectionTitle } from "../../components/ui";
 
 const RATING_STYLE: Record<Rating, { tone: "good" | "warn" | "bad"; label: string }> = {
@@ -28,18 +28,38 @@ export function MetricsPanel({ report }: { report: InvestigationReport }) {
           data.sourceCode.map((s) => <SourceCard key={s.fileId} source={s} />)
         )}
       </div>
-      <Planned title="Bundle summary" what="webpack stats.json" />
+      <div>
+        <SectionTitle>Bundle summary</SectionTitle>
+        {data.bundle.length === 0 ? (
+          <EmptyState title="No bundle data">
+            Use <strong>Record this page</strong> to measure it from the live page, or run <code className="font-mono text-text">npx webpack --json &gt; stats.json</code> (or webpack-bundle-analyzer with{" "}
+            <code className="font-mono text-text">generateStatsFile: true</code>) on a production build and drop stats.json here.
+          </EmptyState>
+        ) : (
+          data.bundle.map((b) => <BundleCard key={b.fileId} bundle={b} />)
+        )}
+      </div>
       <div>
         <SectionTitle>Network (HAR)</SectionTitle>
         {data.network.length === 0 ? (
-          <EmptyState title="No HAR file">
-            In DevTools → Network, reload the page, then click ⬇ Export HAR and drop the file here. Headers, cookies and response bodies are never kept.
+          <EmptyState title="No network recording">
+            Use <strong>Record this page</strong>, or in DevTools → Network, reload the page, then click ⬇ Export HAR and drop the file here. Headers, cookies and response bodies are never kept.
           </EmptyState>
         ) : (
           data.network.map((n) => <NetworkCard key={n.fileId} har={n} />)
         )}
       </div>
-      <Planned title="React rendering summary" what="React DevTools profiler export" />
+      <div>
+        <SectionTitle>React rendering summary</SectionTitle>
+        {data.reactProfiler.length === 0 ? (
+          <EmptyState title="No React profile">
+            Use <strong>Record this page</strong> to capture renders automatically, or in React DevTools → Profiler, record while you use the page, stop, then click ⬇ Save profile and drop the JSON here. Turn on
+            "Record why each component rendered" in the Profiler settings to see render causes.
+          </EmptyState>
+        ) : (
+          data.reactProfiler.map((p) => <ProfilerCard key={p.fileId} profile={p} />)
+        )}
+      </div>
     </div>
   );
 }
@@ -226,11 +246,211 @@ function pathOf(url: string): string {
   }
 }
 
-function Planned({ title, what }: { title: string; what: string }) {
+/** A frame takes 16 ms at 60 fps: a commit longer than that is felt as jank. */
+const FRAME_BUDGET_MS = 16;
+
+function StatTiles({ tiles }: { tiles: [string, string, string?][] }) {
   return (
-    <div>
-      <SectionTitle>{title}</SectionTitle>
-      <EmptyState title="Not available yet">Analysis of {what} is planned for the next phase. These files are already detected when uploaded.</EmptyState>
+    <div className="grid grid-cols-2 gap-2">
+      {tiles.map(([label, value, hint]) => (
+        <div key={label} className="rounded-md border border-line bg-panel-2 p-2" title={hint}>
+          <p className="text-[11px] text-muted">{label}</p>
+          <p className="text-[15px] font-semibold">{value}</p>
+        </div>
+      ))}
     </div>
+  );
+}
+
+function ListTitle({ children }: { children: string }) {
+  return <p className="mb-1 text-[11px] uppercase tracking-wide text-muted">{children}</p>;
+}
+
+function BundleCard({ bundle }: { bundle: BundleMetrics }) {
+  const live = bundle.source === "live-page";
+  const initialChunks = bundle.chunks.filter((c) => c.initial).length;
+  const unusedShare = bundle.unusedJsBytes !== undefined && bundle.totalJsBytes ? bundle.unusedJsBytes / bundle.totalJsBytes : undefined;
+  const tiles: [string, string, string?][] = live
+    ? [
+        ["Initial JS", bundle.initialJsBytes !== undefined ? formatBytes(bundle.initialJsBytes) : "—", "JavaScript the page ran before its load event, uncompressed."],
+        ["All JS", bundle.totalJsBytes !== undefined ? formatBytes(bundle.totalJsBytes) : "—", "Every script the page ran while recording, uncompressed."],
+        bundle.unusedJsBytes !== undefined
+          ? [
+              "Never ran",
+              `${formatBytes(bundle.unusedJsBytes)}${unusedShare !== undefined ? ` (${Math.round(unusedShare * 100)}%)` : ""}`,
+              "Downloaded and parsed, but not executed during the recording.",
+            ]
+          : ["Scripts", String(bundle.chunks.length)],
+        ["Modules", String(bundle.moduleCount)],
+      ]
+    : [
+        ["Initial JS", bundle.initialJsBytes !== undefined ? formatBytes(bundle.initialJsBytes) : "—", "Emitted JavaScript of the entry chunks: downloaded on first load (before gzip/brotli)."],
+        ["All JS", bundle.totalJsBytes !== undefined ? formatBytes(bundle.totalJsBytes) : "—", "Emitted JavaScript of every chunk, including lazy ones (before gzip/brotli)."],
+        ["Chunks", `${bundle.chunks.length}${initialChunks ? ` (${initialChunks} initial)` : ""}`],
+        ["Modules", String(bundle.moduleCount)],
+      ];
+  return (
+    <Card className="mb-2 p-3">
+      <div className="mb-2 flex flex-wrap gap-1 text-[11px]">
+        <Chip tone={live ? "accent" : "neutral"}>{bundle.bundler}{bundle.bundlerVersion ? ` ${bundle.bundlerVersion}` : ""}</Chip>
+        {bundle.totalSizeBytes !== undefined && <Chip title="Every emitted file except source maps">All assets: {formatBytes(bundle.totalSizeBytes)}</Chip>}
+      </div>
+      {bundle.notes?.map((n) => <p key={n} className="mb-2 text-[11px] text-sev-medium">{n}</p>)}
+      <StatTiles tiles={tiles} />
+      {bundle.largestPackages.length > 0 && (
+        <div className="mt-3">
+          <ListTitle>Largest packages</ListTitle>
+          <ul className="space-y-1 text-[12px]">
+            {bundle.largestPackages.slice(0, 8).map((p) => (
+              <li key={p.packageName} className="flex items-baseline gap-2">
+                <span className="w-16 shrink-0 text-right tabular-nums">{formatBytes(p.size)}</span>
+                <code className="min-w-0 truncate font-mono text-[11px]" title={`${p.moduleCount} module(s)`}>{p.packageName}</code>
+                <span className="ml-auto flex shrink-0 gap-1">
+                  {p.unusedBytes !== undefined && p.size > 0 && <UnusedTag unused={p.unusedBytes} size={p.size} />}
+                  {p.initial ? <Chip tone="warn" title="Loaded with the page: part of the first download">initial</Chip> : <Chip title="Loaded later, on demand">lazy</Chip>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {bundle.duplicatePackages.length > 0 && (
+        <div className="mt-3">
+          <ListTitle>Bundled more than once</ListTitle>
+          <ul className="space-y-1 text-[12px]">
+            {bundle.duplicatePackages.slice(0, 5).map((d) => (
+              <li key={d.packageName}>
+                <span className="text-sev-medium tabular-nums">{d.installPaths.length}×</span>{" "}
+                <code className="font-mono text-[11px]">{d.packageName}</code>
+                <p className="truncate pl-5 font-mono text-[10.5px] text-muted" title={d.installPaths.join("\n")}>{d.installPaths.join(" · ")}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {bundle.largestModules.length > 0 && (
+        <div className="mt-3">
+          <ListTitle>Largest modules</ListTitle>
+          <ul className="space-y-1 text-[12px]">
+            {bundle.largestModules.slice(0, 5).map((m) => (
+              <li key={`${m.name}-${m.chunks[0] ?? ""}`} className="flex items-baseline gap-2">
+                <span className="w-16 shrink-0 text-right tabular-nums">{formatBytes(m.size)}</span>
+                <code className="min-w-0 truncate font-mono text-[11px]" title={m.name}>{m.name.replace(/^\.\//, "")}</code>
+                {m.unusedBytes !== undefined && m.size > 0 && <span className="ml-auto shrink-0"><UnusedTag unused={m.unusedBytes} size={m.size} /></span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {live && bundle.largestPackages.length === 0 && bundle.chunks.length > 0 && (
+        <div className="mt-3">
+          <ListTitle>Largest scripts</ListTitle>
+          <ul className="space-y-1 text-[12px]">
+            {bundle.chunks.slice(0, 5).map((c) => (
+              <li key={c.id} className="flex items-baseline gap-2">
+                <span className="w-16 shrink-0 text-right tabular-nums">{formatBytes(c.sizeBytes)}</span>
+                <code className="min-w-0 truncate font-mono text-[11px]" title={c.id}>{c.names[0] ?? c.id}</code>
+                {c.unusedBytes !== undefined && c.sizeBytes > 0 && <span className="ml-auto shrink-0"><UnusedTag unused={c.unusedBytes} size={c.sizeBytes} /></span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-3 text-[11px] text-muted">
+        {live
+          ? `Sizes are the code as the browser ran it, before compression.${bundle.unusedJsBytes !== undefined ? " \"Unused\" is code that never ran while you were recording; some of it may run on other pages or interactions." : ""}`
+          : "Package and module sizes are source sizes before minification, as webpack records them."}
+      </p>
+    </Card>
+  );
+}
+
+function UnusedTag({ unused, size }: { unused: number; size: number }) {
+  const pct = Math.round((unused / size) * 100);
+  return (
+    <Chip tone={pct >= 50 ? "warn" : "neutral"} title={`${formatBytes(unused)} never ran while recording`}>
+      {pct}% unused
+    </Chip>
+  );
+}
+
+function ProfilerCard({ profile }: { profile: ReactProfilerMetrics }) {
+  const live = profile.source === "live-page";
+  const timed = profile.timingsAvailable !== false;
+  const totalMs = profile.commits.reduce((a, c) => a + c.durationMs, 0);
+  const slowest = profile.commits.reduce((a, c) => Math.max(a, c.durationMs), 0);
+  const overBudget = profile.commits.filter((c) => c.durationMs > FRAME_BUDGET_MS).length;
+  const renders = profile.commits.reduce((a, c) => a + (c.renderedComponents ?? 0), 0);
+  const tiles: [string, string, string?][] = timed
+    ? [
+        ["Commits", String(profile.commitCount), "Each time React applied an update to the page"],
+        ["Total render time", formatMs(totalMs)],
+        ["Slowest commit", formatMs(slowest)],
+        [`Commits over ${FRAME_BUDGET_MS} ms`, String(overBudget), "Longer than one frame at 60 fps: the page can stutter"],
+      ]
+    : [
+        ["Commits", String(profile.commitCount), "Each time React applied an update to the page"],
+        ["Component renders", String(renders)],
+      ];
+  return (
+    <Card className="mb-2 p-3">
+      <div className="mb-2 flex flex-wrap gap-1 text-[11px]">
+        <Chip tone={live ? "accent" : "neutral"}>
+          {live ? "Live recording" : "React DevTools"}
+          {!live && profile.exportVersion !== undefined ? ` · v${profile.exportVersion}` : ""}
+        </Chip>
+        {profile.reactVersion && <Chip>React {profile.reactVersion}</Chip>}
+        {profile.devBuild !== undefined && <Chip tone={profile.devBuild ? "warn" : "neutral"}>{profile.devBuild ? "development build" : "production build"}</Chip>}
+        {!live && profile.rootNames.map((r, i) => <Chip key={`${r}-${i}`}>Root: {r}</Chip>)}
+      </div>
+      {!timed && (
+        <p className="mb-2 text-[11px] text-sev-medium">
+          This is a production build of React, which does not measure render times, so components are ranked by how often they rendered. Record
+          on your dev server (e.g. <code className="font-mono">next dev</code>) to see timings.
+        </p>
+      )}
+      {timed && profile.devBuild && (
+        <p className="mb-2 text-[11px] text-muted">React renders slower in development builds; compare components with each other rather than with the frame budget.</p>
+      )}
+      {timed && overBudget > 0 && (
+        <p className="mb-2 text-[11px] text-sev-medium">
+          {overBudget} commit(s) took longer than a frame ({FRAME_BUDGET_MS} ms), which users notice as stutter. The components below are where that time went.
+        </p>
+      )}
+      {profile.namesMinified && (
+        <p className="mb-2 text-[11px] text-sev-medium">
+          Component names are minified in this build, so they do not match your code. Record on your dev server to see real names.
+        </p>
+      )}
+      {profile.droppedCommits ? <p className="mb-2 text-[11px] text-muted">The recording hit its size limit; {profile.droppedCommits} later commit(s) are not included.</p> : null}
+      <StatTiles tiles={tiles} />
+      {profile.components.length > 0 && (
+        <div className="mt-3">
+          <ListTitle>{timed ? "Slowest components (self time)" : "Most re-rendered components"}</ListTitle>
+          <ul className="space-y-1.5 text-[12px]">
+            {profile.components.slice(0, 8).map((c) => (
+              <li key={c.name}>
+                <div className="flex items-baseline gap-2">
+                  <span className="w-14 shrink-0 text-right tabular-nums">{timed ? formatMs(c.selfDurationMs ?? 0) : `${c.renderCount}×`}</span>
+                  <code className="min-w-0 truncate font-mono text-[11px]" title={c.name}>{c.name}</code>
+                  <span className="ml-auto shrink-0 text-[11px] text-muted" title="Renders across all commits (instances × commits)">
+                    {timed ? `${c.renderCount}× render` : "renders"}{c.instances && c.instances > 1 ? ` · ${c.instances} instances` : ""}
+                  </span>
+                </div>
+                {c.renderReasons && <p className="truncate pl-16 text-[10.5px] text-muted" title={c.renderReasons.join("\n")}>{c.renderReasons.join(" · ")}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {profile.components.length === 0 && (
+        <p className="mt-3 text-[11px] text-muted">Component names could not be read from this export, so only commit timings are shown.</p>
+      )}
+      {!profile.hasRenderReasons && profile.components.length > 0 && (
+        <p className="mt-3 text-[11px] text-muted">
+          Render causes were not recorded. Turn on "Record why each component rendered" in the Profiler settings and record again.
+        </p>
+      )}
+    </Card>
   );
 }

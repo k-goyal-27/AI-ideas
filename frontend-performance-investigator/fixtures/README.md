@@ -11,4 +11,5 @@
 | `lighthouse/invalid-*.json` | Validation failure cases |
 | `har/simulated-next-shop.har` | Page load of the sample shop: slow document TTFB, a duplicated and a slow API call, a 650 KiB chunk, a 404, and auth headers that must never reach the report |
 | `har/simulated-minimal.har` | One request with an `Authorization` header (redaction check) |
-| `bundle/`, `profiler/` | Minimal files for format detection only (their adapters arrive in Phase 2) |
+| `bundle/simulated-webpack-stats.json` | webpack 5 stats: initial vendors chunk with lodash and moment, a lazy chart chunk, lodash bundled twice, a concatenated module and a source map |
+| `profiler/simulated-profile-v5.json` | React DevTools export v5 with render reasons: three memoized `ProductCard`s re-rendering on a new `onAdd` prop, and a `CartDrawer` mounted during recording |

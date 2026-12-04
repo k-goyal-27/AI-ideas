@@ -7,11 +7,19 @@ import { FileList } from "../features/upload/FileList";
 import { UploadZone } from "../features/upload/UploadZone";
 import { SourceFolderPicker } from "../features/upload/SourceFolderPicker";
 import { useInvestigation } from "../hooks/useInvestigation";
+import { useLiveRecorder } from "../hooks/useLiveRecorder";
+import { LiveRecordCard } from "../features/record/LiveRecordCard";
 
 export function App() {
   const state = useInvestigation();
   const { phase, report } = state;
+  const recorder = useLiveRecorder((files) => void state.addFiles(files));
   const busy = phase === "uploading" || phase === "analyzing";
+  const recording = recorder.state.status !== "idle" && recorder.state.status !== "error";
+  const missing = {
+    source: !state.files.some((f) => f.detection?.source === "source-code"),
+    lighthouse: !state.files.some((f) => f.detection?.source === "lighthouse"),
+  };
 
   return (
     <div className="flex min-h-full flex-col">
@@ -27,6 +35,7 @@ export function App() {
           </>
         ) : (
           <>
+            <LiveRecordCard recorder={recorder} disabled={busy} missing={missing} />
             <SourceFolderPicker
               onPick={state.pickSourceFolder}
               onFileList={(f) => void state.addSourceFileList(f)}
@@ -42,7 +51,7 @@ export function App() {
               <ProgressState phase={phase} uploadProgress={state.uploadProgress} usingAI={state.aiAvailable && state.prefs.aiConsent} onCancel={state.cancel} />
             ) : (
               <div className="flex gap-2">
-                <Button className="flex-1" disabled={!state.canAnalyze} onClick={() => void state.start()}>Analyze {state.files.length > 0 ? `${state.files.length} file(s)` : ""}</Button>
+                <Button className="flex-1" disabled={!state.canAnalyze || recording} onClick={() => void state.start()}>Analyze {state.files.length > 0 ? `${state.files.length} file(s)` : ""}</Button>
                 {state.files.length > 0 && <Button variant="ghost" onClick={state.reset}>Clear</Button>}
               </div>
             )}
@@ -56,8 +65,8 @@ export function App() {
 
             {state.files.length === 0 && phase === "idle" && (
               <section className="space-y-1.5 text-[12px] text-muted">
-                <p className="font-medium text-text">Best results: source folder + a Lighthouse report of the same app</p>
-                <p>Lighthouse measures <em>what</em> is slow; the source analysis finds <em>which file and line</em> causes it.</p>
+                <p className="font-medium text-text">Best results: record the page + select its source folder</p>
+                <p>The recording measures <em>what</em> is slow; the source analysis finds <em>which file and line</em> causes it. Add a Lighthouse report for Core Web Vitals.</p>
                 <p>Lighthouse report: open the page in Chrome → DevTools → Lighthouse → Analyze page load → ⋮ → <em>Save as JSON</em>. Works for localhost and deployed URLs.</p>
                 <p>Everything is processed in memory on your API server and never stored.</p>
               </section>
